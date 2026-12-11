@@ -84,7 +84,7 @@ def load_config(vault: Path) -> Config:
         writer=gen.get("writer", "claude"),
         checker_writer=gen.get("checker_writer", "claude-haiku"),
     )
-    if mode == "oneshot" and cfg.graders and family(cfg.writer) == family(cfg.graders[0]):
+    if mode == "oneshot" and cfg.writer != "mock" and cfg.graders and family(cfg.writer) == family(cfg.graders[0]):
         cfg.warnings.append(
             f"the writer ({cfg.writer}) and the first grader ({cfg.graders[0]}) are the same model family; "
             "a model grading its own questions is less reliable. Set [generation] writer to another family."

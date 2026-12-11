@@ -121,7 +121,15 @@ def _cmd_smoke(a) -> int:
             print(f"smoke: {name} ...", file=sys.stderr, flush=True)
             rows.append(smoke_runner(name, make, token, url, pty=name in config.runner_pty))
     print(format_table(rows))
-    return 0 if all(r.grading.ok and r.empty.ok and r.search.ok for r in rows) else 1
+    ok = all(r.grading.ok and r.empty.ok and r.search.ok for r in rows)
+    if a.generate:
+        from learnharness.engine.smokegen import smoke_generate
+
+        print("\nsmoke: generating one item ...", file=sys.stderr, flush=True)
+        gen_ok, report = smoke_generate(_vault(a.vault))
+        print(report)
+        ok = ok and gen_ok
+    return 0 if ok else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -151,6 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--branch", default="content-pipeline", help="branch holding docs/smoke-token.txt")
     s.add_argument("--token", help="expected token (default: read docs/smoke-token.txt)")
     s.add_argument("--timeout", type=float, default=240.0, help="seconds per call")
+    s.add_argument("--generate", action="store_true", help="also write one item for the first topic (one-shot) and time it")
     s.set_defaults(fn=_cmd_smoke)
     a = p.parse_args(argv)
     return a.fn(a)

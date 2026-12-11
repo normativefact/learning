@@ -47,6 +47,17 @@ def learn_toml(course: str, graders: list[str]) -> str:
         f"graders = {json.dumps(graders)}\n"
         "diagnose_new_topics = true\n"
         "\n"
+        "[generation]\n"
+        '# "oneshot": the engine has a writer model produce each activity, so the session agent never sees answers.\n'
+        '# "session": the session agent writes them (v0 behaviour).\n'
+        'mode = "oneshot"\n'
+        "# Use a different model family from the graders. claude and claude-haiku count as one family.\n"
+        'writer = "claude"\n'
+        'checker_writer = "claude-haiku"\n'
+        "\n"
+        "[discovery]\n"
+        'runner = "claude"   # used by `learn discover`; needs web search\n'
+        "\n"
         "# Override a grader command if your CLI needs other flags, for example:\n"
         "# [runners.agy]\n"
         '# command = ["agy-bridge", "{prompt}"]\n'

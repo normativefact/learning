@@ -43,7 +43,9 @@ def build_server(service: TutorService) -> _Server:
 
     @mcp.tool()
     def tutor_next() -> dict:
-        """Get the next activity. Returns a brief: follow it exactly to write the content, then call tutor_register_item."""
+        """Get the next activity. Normally the engine writes it and returns only the note path to tell the learner about
+        (this can take up to a minute). If the result has a `brief` (fallback to session mode), follow it exactly to
+        write the content, then call tutor_register_item."""
         return _call(service.next)
 
     @mcp.tool()
@@ -56,7 +58,7 @@ def build_server(service: TutorService) -> _Server:
         tolerance: float | None = None,
         hints: list[str] | None = None,
     ) -> dict:
-        """Hand the engine the content you wrote for the current brief. The engine stores the
+        """Only for the session-mode fallback: hand the engine the content you wrote for the brief tutor_next returned. The engine stores the
         reference solution and rubric out of the learner's sight and writes content_md into the
         learner's note. content_md must not contain answers. check_type is 'none', 'symbolic' or
         'numeric'; final_answer uses sympy syntax (e.g. '1/6')."""
