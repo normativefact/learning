@@ -14,6 +14,10 @@ has `cf.` pointers to its neighbours. All paths are under `src/learnharness/`.
 | Change a threshold (mastery, pass mark, fading) | `pedagogy/thresholds.py` |
 | Change what the content writer is told | `pedagogy/briefs/<kind>.md`, `pedagogy/briefs/_contract.md` |
 | Change what the grader is told | `grading/grader_prompt.md` |
+| Change what the one-shot item writer is told | `pedagogy/briefs/_contract_oneshot.md` (format), `pedagogy/briefs/<kind>.md` (method) |
+| How does `tutor_next` write an item itself? | `engine/oneshot.py` → `engine/generate.py` → `engine/checkscript.py` |
+| How is a course found on the web? | `engine/discover.py`, `discovery/discovery_prompt.md`, `discovery/verify.py` |
+| Check that each runner CLI works | `grading/smoke.py` (`learn smoke`) |
 | Add or fix a grader CLI command | `grading/runners.py` (`DEFAULT_COMMANDS`) or the vault's `learn.toml` |
 | How are answers checked by code? | `checking/dispatch.py` |
 | How do notes look, and how are answers read back? | `notes/render.py`, `notes/parse.py`, `notes/markers.py` |
@@ -27,9 +31,10 @@ has `cf.` pointers to its neighbours. All paths are under `src/learnharness/`.
 Lower layers never import higher ones (enforced by `tests/test_layering.py`).
 
 **model/**: pure data
-- `topics.py`: Topic, KnowledgeType (fact/concept/procedure), Course with prerequisite validation
+- `topics.py`: Topic (with QuestionType), KnowledgeType (fact/concept/procedure), Course with prerequisite validation
+- `sources.py`: Source (URL + verbatim excerpt), BankEntry (a found question with its mark scheme), rubric tiers
 - `learner.py`: TopicRecord (stage, mode, mastery, fade level), LearnerModel, Stage, Mode
-- `activities.py`: ActivityKind, ActivitySpec, Item, AnswerKey, CheckSpec, UNGRADED_KINDS
+- `activities.py`: ActivityKind, ActivitySpec, Item (with scheduler tags), AnswerKey (rubric tier, sources), CheckSpec (incl. `script`), UNGRADED_KINDS
 - `grades.py`: MechanicalResult, Grade, Attempt
 
 **pedagogy/**: pure decisions
@@ -38,13 +43,14 @@ Lower layers never import higher ones (enforced by `tests/test_layering.py`).
 - `policy.py`: record → next (ActivityKind, fade level)
 - `sequencing.py`: next topic (prerequisites, continue in-progress topics first)
 - `fading.py`: adaptive fade level
-- `briefs.py` + `briefs/*.md`: the instructions sent to the content writer, one template per activity kind
+- `briefs.py` + `briefs/*.md`: the instructions sent to the content writer, one template per activity kind; `_contract_oneshot.md` (JSON reply, question bank) and `_check_script.md` (checker writer)
 
 **checking/**: code-based answer checks
 - `dispatch.py`: entry point, picks the checker from a CheckSpec
 - `symbolic.py`: sympy equivalence
 - `numeric.py`: relative tolerance
 - `parsing.py`: tolerant parsing of learner input (`^`, implicit multiplication, simple LaTeX)
+- `sandbox.py`: runs a model-written `check(answer)` script (`python -I`, temp dir, timeout, no network via `unshare`); lists what it does not cover
 
 **notes/**: Obsidian markdown, pure strings
 - `markers.py`: HTML-comment delimiters for items and answer areas
@@ -53,20 +59,35 @@ Lower layers never import higher ones (enforced by `tests/test_layering.py`).
 
 **grading/**: a separate model grades the reasoning
 - `grader.py`: runs graders in order, reconciles with the code check, falls back
-- `runners.py`: subprocess runners for `claude -p`, `codex exec`, `agy -p`, `gemini -p`, plus MockRunner
+- `runners.py`: subprocess runners for `claude -p`, `codex exec`, `agy -p`, `gemini -p`, `claude-haiku`; search-enabled commands; opt-in `pty`
+- `ptyrun.py`: run a command under a pseudo-terminal (for CLIs that print nothing to a pipe)
+- `mock.py`: MockRunner, the offline model (grader, item writer and checker writer replies)
+- `smoke.py`: the three `learn smoke` checks (grading, empty output, web search) and the result table
 - `prompt.py` + `grader_prompt.md`: the grader prompt
 - `schema.py`: parse and validate the grader's JSON
+
+**discovery/**: finding a course and questions on the web (imports model and grading)
+- `prompt.py` + `discovery_prompt.md`: the discovery and repair prompts
+- `parse.py`: the reply into a course dict, topic sources and bank entries
+- `fetch.py`: HTTP fetch with a 15 s timeout; HTML and PDF (pypdf) to text; the injectable Fetcher
+- `verify.py`: keep a source only if its URL opens and its excerpt is in the page
 
 **store/**: disk
 - `config.py`: the vault's `learn.toml`
 - `paths.py`: state directory outside the vault
-- `repo.py`: StateRepo for learner, session, items, keys, attempts, disputes
+- `repo.py`: StateRepo for learner, session, items, keys, attempts, disputes, source bank (and which entries are used)
 - `courses.py`: course YAML loading (vault `courses/` overrides packaged)
 - `jsonio.py`: atomic JSON and JSONL
 - `notes_io.py`: note file I/O
 
 **engine/**: orchestration
-- `service.py`: TutorService (status, next, register_item; delegates the rest)
+- `service.py`: TutorService (status, next, register_item, `store_item`; delegates the rest)
+- `oneshot.py`: `tutor_next` in one-shot mode: generate, store, return only the note path
+- `generate.py`: writer call, JSON parse and validation, one retry, question-bank use
+- `checkscript.py`: symbolic/numeric check or a verified model-written script, with fallback to none
+- `validate.py`: item checks shared by session and one-shot mode
+- `discover.py`: `learn discover`: run, verify, write `courses/<id>.yaml` and the bank
+- `smokegen.py`: `learn smoke --generate`: one timed item in a throwaway vault
 - `submit.py`: the submit flow
 - `assist.py`: hint, skip, dispute, consolidation context
 - `session.py`: phase machine (idle → awaiting_item → awaiting_answer)
@@ -78,12 +99,12 @@ Lower layers never import higher ones (enforced by `tests/test_layering.py`).
 - `instructions.py`: server-wide instructions sent at connection
 
 **Entry points**
-- `cli.py`: `learn init-vault | serve | status | courses | try-grader`
+- `cli.py`: `learn init-vault | serve | status | courses | try-grader | smoke | discover`
 - `vaultinit/init.py`, `vaultinit/configs.py`: vault setup and per-CLI MCP configs
 
 ## Not built yet
 
-- Content generation by a one-shot call (so the session agent never sees the reference). Would reuse `grading/runners.py`.
+- A scheduler that uses the item tags (`question_type`, `solo_level`, `transfer`), prefetching items, and a second-opinion grader for disputes.
 - Anki sync (AnkiConnect) and review scheduling of mastered topics.
 - PRM800K grader benchmark.
 - Disputes changing the learner record (they are only logged now).

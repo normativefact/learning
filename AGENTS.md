@@ -19,7 +19,8 @@ model        pure data types, no imports from other layers
 pedagogy     pure decisions: imports model only
 checking     answer checking (sympy): imports model only
 notes        Obsidian note text in and out: imports model only
-grading      grader prompt, runners, parsing: imports model only
+grading      grader prompt, runners, smoke checks, parsing: imports model only
+discovery    web discovery: prompt, parse, fetch, verify: imports model and grading
 store        files on disk: imports model only
 engine       orchestration: the only layer that combines the others
 mcp_server   thin MCP wrapper over engine.service

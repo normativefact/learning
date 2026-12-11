@@ -52,9 +52,31 @@ Evidence behind the choices:
   change the grade or the learner record. A second opinion from another grader
   is planned but not built.
 
+## Content pipeline (one-shot generation)
+
+- **Discovery** (`learn discover`) makes one web-searching call that returns a course and
+  a bank of real questions with their mark schemes. Verification is code: every source URL
+  is fetched and its excerpt must appear in the page (`discovery/verify.py`). Prompts ask;
+  code checks. The bank lives outside the vault because it holds mark schemes.
+- **Rubric tiers.** 1 = a published mark scheme, 2 = grounded in a found worked solution,
+  3 = written by the model. The engine, not the writer, assigns tier 1 or 2, and only
+  to an item that actually used a verified bank entry.
+- **Generation.** In `oneshot` mode `tutor_next` has a writer model produce the item as
+  JSON, so the session agent receives only a note path and never sees an answer key. The
+  writer should be a different family from the graders (same-family is warned about on
+  load). `session` mode (v0) remains as the default fallback when the writer fails twice.
+- **Checks.** Symbolic or numeric where the answer is a sympy expression. Otherwise a
+  second, cheaper model writes `check(answer)`; it is accepted only if it passes the
+  reference answer and fails every plausible wrong answer, and it runs in a sandbox
+  (`checking/sandbox.py`). If no script survives, the item has no code check and the
+  grader model grades alone.
+- **Item tags** (`question_type`, `solo_level`, `transfer`) are stored for a later
+  scheduler; nothing reads them yet.
+
 ## Information hiding
 
 Answer keys and progress live outside the vault (`store/paths.py`). The engine,
-not the agent, writes notes. In v0 the session agent writes the reference
-solution itself, so it does see it; it is told not to reveal it, and the engine
-rejects items whose content contains the reference.
+not the agent, writes notes. In `session` mode (v0) the session agent writes the
+reference solution itself, so it does see it; it is told not to reveal it, and the
+engine rejects items whose content contains the reference. In `oneshot` mode the
+agent never sees it: `tutor_next` returns a note path only.
