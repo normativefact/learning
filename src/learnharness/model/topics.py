@@ -25,6 +25,14 @@ class KnowledgeType(str, Enum):
 
 
 @dataclass(frozen=True)
+class QuestionType:
+    """A kind of question the topic is tested with, e.g. "conditional probability from a table"."""
+
+    id: str
+    description: str = ""
+
+
+@dataclass(frozen=True)
 class Topic:
     id: str
     title: str
@@ -32,6 +40,7 @@ class Topic:
     prereqs: tuple[str, ...] = ()
     summary: str = ""
     sources: tuple[str, ...] = ()
+    question_types: tuple[QuestionType, ...] = ()
 
 
 @dataclass

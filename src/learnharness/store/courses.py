@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from learnharness.model.topics import Course, KnowledgeType, Topic
+from learnharness.model.topics import Course, KnowledgeType, QuestionType, Topic
 
 
 def _packaged_dir():
@@ -33,6 +33,10 @@ def parse_course(text: str) -> Course:
             prereqs=tuple(t.get("prereqs", []) or []),
             summary=(t.get("summary") or "").strip(),
             sources=tuple(t.get("sources", []) or []),
+            question_types=tuple(
+                QuestionType(id=q["id"], description=(q.get("description") or "").strip())
+                for q in t.get("question_types", []) or []
+            ),
         )
     course = Course(id=data["id"], title=data["title"], topics=topics)
     course.validate()

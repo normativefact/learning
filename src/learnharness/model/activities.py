@@ -14,6 +14,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from enum import Enum
 
+from learnharness.model.sources import TIER_MODEL, Source
+
 
 class ActivityKind(str, Enum):
     DIAGNOSTIC = "diagnostic"                  # first-step check on a new topic
@@ -61,9 +63,10 @@ class ActivitySpec:
 class CheckSpec:
     """How to check a final answer by code. cf. checking/dispatch.py."""
 
-    type: str = "none"          # "none" | "symbolic" | "numeric"
+    type: str = "none"          # "none" | "symbolic" | "numeric" | "script"
     answer: str | None = None   # expected final answer, e.g. "1/6" or "x**2 + 1"
     tolerance: float | None = None  # numeric only; relative tolerance
+    script: str | None = None   # script only: Python source defining check(answer: str) -> bool
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -83,6 +86,10 @@ class Item:
     note_path: str              # relative to the vault
     created_at: str
     hints: list[str] = field(default_factory=list)
+    # Tags for the scheduler (a later spec); stored now, unused so far.
+    question_type: str = ""     # id of one of the topic's question types
+    solo_level: int = 0         # 1 unistructural, 2 multistructural, 3 relational, 4 extended abstract; 0 = untagged
+    transfer: str = "none"      # "none" | "near" | "far"
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -102,14 +109,19 @@ class AnswerKey:
     reference_solution: str
     rubric: str
     check: CheckSpec = field(default_factory=CheckSpec)
+    rubric_tier: int = TIER_MODEL  # 1 published mark scheme, 2 grounded in a found solution, 3 model-written
+    sources: list[Source] = field(default_factory=list)
+    generation_log: list[str] = field(default_factory=list)  # e.g. "check script rejected; fell back to none"
 
     def to_dict(self) -> dict:
         d = asdict(self)
         d["check"] = self.check.to_dict()
+        d["sources"] = [s.to_dict() for s in self.sources]
         return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "AnswerKey":
         d = dict(d)
         d["check"] = CheckSpec.from_dict(d.get("check"))
+        d["sources"] = [Source.from_dict(s) for s in d.get("sources") or []]
         return cls(**d)
