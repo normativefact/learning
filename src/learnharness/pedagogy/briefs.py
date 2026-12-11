@@ -47,12 +47,14 @@ def render_brief(
     fade_level: int = 0,
     prereq_titles: list[str] | None = None,
     context: dict | None = None,
-    contract: str = "_contract",
+    contract: str | None = "_contract",
     extra: dict | None = None,
 ) -> str:
+    """contract=None renders the brief alone (cf. proto/writer.py, which adds its own wrapper)."""
     values = _values(topic, fade_level, prereq_titles, context)
     values.update(extra or {})
-    return _template(kind.value).format_map(values).rstrip() + "\n\n" + _template(contract).format_map(values)
+    body = _template(kind.value).format_map(values).rstrip()
+    return body + "\n" if contract is None else body + "\n\n" + _template(contract).format_map(values)
 
 
 def _bank_block(entries: list[BankEntry]) -> str:
@@ -64,6 +66,9 @@ def _bank_block(entries: list[BankEntry]) -> str:
         out.append(f"### id: {e.id}  (tier {e.tier}, from {src.title or src.url})\n"
                    f"Question:\n{e.question}\n\nMark scheme / solution:\n{e.answer_material}")
     return "\n\n".join(out)
+
+
+bank_block = _bank_block  # public name for proto/writer.py
 
 
 def render_writer_prompt(

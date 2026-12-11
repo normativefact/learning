@@ -39,6 +39,7 @@ Pick a grader from a different model family than the CLI you tutor in (for examp
 | `learn try-grader NAME` | Sends a test answer to a grader CLI and checks the reply |
 | `learn smoke [NAME ...] [--generate]` | Per runner: grading, empty output (retried under a pseudo-terminal), headless web search; times each. `--generate` also writes and times one item |
 | `learn discover "SUBJECT" [--from FILE]` | Finds a syllabus and real questions with mark schemes on the web, verifies every source in code, writes `courses/<id>.yaml` in the vault and the source bank outside it |
+| `learn proto init\|writer\|hint\|grader\|log\|cards` | Manual-prototype kit: fills prompts, copies them, keeps the note, times the activity, shapes the sheet row. No model calls. `pip install 'learnharness[proto]'` adds clipboard support |
 
 ## Settings
 

@@ -7,6 +7,7 @@
   try-grader NAME   check that a grader CLI answers in the expected format
   discover SUBJECT  find a syllabus and real questions; write courses/<id>.yaml
   smoke [NAME ...]  grading, empty-output and web-search checks per runner
+  proto ...         manual-prototype kit, no model calls (cf. proto/cli.py)
 The vault defaults to $LEARN_VAULT, then the current directory.
 """
 
@@ -161,6 +162,9 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--timeout", type=float, default=240.0, help="seconds per call")
     s.add_argument("--generate", action="store_true", help="also write one item for the first topic (one-shot) and time it")
     s.set_defaults(fn=_cmd_smoke)
+    from learnharness.proto.cli import register
+
+    register(sub)
     a = p.parse_args(argv)
     return a.fn(a)
 

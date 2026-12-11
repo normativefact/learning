@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+proto = ["pyperclip>=1.8"]
 
 [project.scripts]
 learn = "learnharness.cli:main"
@@ -29,6 +30,7 @@ learnharness = [
     "pedagogy/briefs/*.md",
     "grading/*.md",
     "discovery/*.md",
+    "proto/templates/*.md",
     "resources/courses/*.yaml",
     "resources/vault_template/*.md",
     "resources/vault_template/commands/*.md",

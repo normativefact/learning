@@ -99,8 +99,20 @@ Lower layers never import higher ones (enforced by `tests/test_layering.py`).
 - `instructions.py`: server-wide instructions sent at connection
 
 **Entry points**
-- `cli.py`: `learn init-vault | serve | status | courses | try-grader | smoke | discover`
+- `cli.py`: `learn init-vault | serve | status | courses | try-grader | smoke | discover | proto`
 - `vaultinit/init.py`, `vaultinit/configs.py`: vault setup and per-CLI MCP configs
+
+**proto/**: manual-prototype kit, `learn proto ...` (entry-point layer; no model calls, never picks topic, activity or fade)
+- `cli.py`: the `proto` subcommands, error display
+- `workspace.py`: find `proto.toml` (cwd, parents or `--dir`); course and topic lookup
+- `init.py`, `syllabus.py`: `proto init`, `syllabus.md` (topic table, question bank per topic)
+- `writer.py` + `templates/writer_manual.md`: the three-turn writer prompt; starts the activity
+- `grader.py` + `templates/grader_manual.md`: saves the KEY, builds the grader prompt, records answer time
+- `log.py`, `logrow.py`: grade into the note; sheet row in chunks (`COLUMNS`, `COMPUTED`)
+- `keyparse.py`, `labelled.py`: parse the KEY reply and the grader reply (`Label: value` fields)
+- `session_note.py`, `state.py`: the day's note section (by activity id); `.proto/current.json`
+- `cards.py`: Anki import file per topic; `clip.py`: clipboard (optional `pyperclip`) or BEGIN/END print
+- `activities.py`, `clock.py`, `errors.py`: activity names and labels, time, ProtoError
 
 ## Not built yet
 
