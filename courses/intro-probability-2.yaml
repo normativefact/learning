@@ -1,0 +1,123 @@
+# Written by `learn discover`. Edit freely before you start; cf. resources/courses/intro-probability.yaml.
+id: intro-probability-2
+title: Introductory Probability
+topics:
+- id: probability-basics
+  title: 'Probability basics: sample spaces, axioms, events'
+  kind: fact
+  prereqs: []
+  summary: Random experiments, sample spaces and events, the probability axioms, and the complement and
+    addition rules.
+  question_types:
+  - id: event-prob
+    description: Compute the probability of an event, or of a complement or union, from a given model.
+  - id: axiom-recall
+    description: State or apply the axioms and basic rules of probability.
+  sources:
+  - Probability, Statistics & Random Processes (textbook home page) (https://www.probabilitycourse.com/)
+  - MIT 18.05 Syllabus (Spring 2022) (https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/syllabus/)
+- id: counting
+  title: Counting and combinatorics
+  kind: procedure
+  prereqs:
+  - probability-basics
+  summary: The multiplication principle, permutations, combinations, sampling with and without replacement,
+    and using counts to compute probabilities.
+  question_types:
+  - id: multiplication-principle
+    description: Count arrangements or functions using the multiplication principle.
+  - id: sampling-probability
+    description: Probability from counts when sampling with or without replacement.
+  - id: inclusion-exclusion-matching
+    description: Birthday, derangement or matching problems.
+  sources:
+  - MIT 18.05 Syllabus (Spring 2022) (https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/syllabus/)
+- id: conditional-bayes
+  title: Conditional probability, independence and Bayes' rule
+  kind: concept
+  prereqs:
+  - probability-basics
+  - counting
+  summary: Conditioning on an event, the law of total probability, Bayes' rule, and independence. Includes
+    the false-positive paradox.
+  question_types:
+  - id: bayes-update
+    description: Reverse a conditional probability with Bayes' rule, for example a medical test.
+  - id: total-probability
+    description: Combine cases using the law of total probability.
+  - id: conditional-calc
+    description: Compute P(A|B) from a given distribution, such as a lifetime model.
+  sources:
+  - 1.4.3 Bayes' Rule (https://www.probabilitycourse.com/chapter1/1_4_3_bayes_rule.php)
+- id: discrete-rv
+  title: Discrete random variables and their distributions
+  kind: fact
+  prereqs:
+  - conditional-bayes
+  summary: PMFs, ranges, CDFs, and the named discrete distributions (Bernoulli, binomial, geometric, Poisson),
+    with computation of event probabilities.
+  question_types:
+  - id: pmf-events
+    description: Find the range and event probabilities, including conditional ones, from a PMF.
+  - id: named-distribution
+    description: Identify and use a binomial, geometric or Poisson model.
+  sources:
+  - Basic Concepts of Discrete Random Variables Solved Problems (https://www.probabilitycourse.com/chapter3/3_1_6_solved3_1.php)
+- id: expectation-variance
+  title: Expected value and variance
+  kind: procedure
+  prereqs:
+  - discrete-rv
+  summary: Computing E[X], Var(X) and moments, using linearity of expectation, and the variance of sums
+    of independent variables.
+  question_types:
+  - id: mean-var-pmf
+    description: Compute the mean and variance from a PMF.
+  - id: linearity
+    description: Use linearity of expectation and additivity of variance for independent summands.
+  sources:
+  - 7.1.3 Solved Problems (limit theorems) (https://www.probabilitycourse.com/chapter7/7_1_3_solved_probs.php)
+- id: continuous-rv
+  title: Continuous random variables
+  kind: procedure
+  prereqs:
+  - expectation-variance
+  summary: PDFs and CDFs, expectation and variance by integration, the uniform, exponential and normal
+    distributions, and the distribution of a function of a random variable.
+  question_types:
+  - id: pdf-cdf
+    description: Move between PDF and CDF and find probabilities by integration.
+  - id: transformation
+    description: Find the CDF or PDF of Y = g(X).
+  - id: normal-calc
+    description: Probabilities for normal random variables via standardisation.
+  sources:
+  - MIT 18.05 Syllabus (Spring 2022) (https://ocw.mit.edu/courses/18-05-introduction-to-probability-and-statistics-spring-2022/pages/syllabus/)
+- id: joint-covariance
+  title: Joint distributions, covariance and correlation
+  kind: concept
+  prereqs:
+  - continuous-rv
+  summary: Joint and marginal distributions, independence of random variables, covariance and correlation,
+    and the variance of sums.
+  question_types:
+  - id: joint-table
+    description: Marginals, conditionals and independence from a joint table or density.
+  - id: cov-corr
+    description: Compute covariance or correlation and use it in the variance of a sum.
+  sources:
+  - Probability, Statistics & Random Processes (textbook home page) (https://www.probabilitycourse.com/)
+- id: limit-theorems
+  title: Law of large numbers and the Central Limit Theorem
+  kind: concept
+  prereqs:
+  - joint-covariance
+  summary: The sample mean converges to the true mean (LLN). Standardised sums are approximately normal
+    (CLT), which gives normal approximations to sums and to the binomial.
+  question_types:
+  - id: clt-sum
+    description: Approximate a probability or quantile for a sum of independent variables with the CLT.
+  - id: clt-binomial
+    description: Normal approximation to a binomial, with or without continuity correction.
+  sources:
+  - 7.1.3 Solved Problems (limit theorems) (https://www.probabilitycourse.com/chapter7/7_1_3_solved_probs.php)
