@@ -1,3 +1,11 @@
 {
-  "showRibbon": false
+  "enabledCssSnippets": [
+    "workspace-dashboard",
+    "hide-scripts"
+  ],
+  "cssTheme": "Obsidian Nord",
+  "showViewHeader": true,
+  "nativeMenus": false,
+  "theme": "obsidian",
+  "showRibbon": true
 }
