@@ -10,6 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "mcp>=1.2",
+    "pypdf>=4",
     "pyyaml>=6",
     "sympy>=1.12",
 ]
@@ -27,6 +28,7 @@ where = ["src"]
 learnharness = [
     "pedagogy/briefs/*.md",
     "grading/*.md",
+    "discovery/*.md",
     "resources/courses/*.yaml",
     "resources/vault_template/*.md",
     "resources/vault_template/commands/*.md",

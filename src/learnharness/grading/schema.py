@@ -11,17 +11,18 @@ import json
 VERDICTS = ("correct", "partial", "incorrect")
 
 
-def _extract_json(text: str) -> dict:
+def extract_json(text: str) -> dict:
+    """Outermost {...} in a model reply; raises ValueError (or JSONDecodeError, a ValueError)."""
     start, end = text.find("{"), text.rfind("}")
     if start < 0 or end <= start:
-        raise ValueError("no JSON object in grader output")
+        raise ValueError("no JSON object in the reply")
     return json.loads(text[start : end + 1])
 
 
 def parse_grade(text: str) -> dict:
     """Return dict(score, verdict, feedback, first_error, misconceptions). Raise ValueError if unusable."""
     try:
-        data = _extract_json(text)
+        data = extract_json(text)
     except json.JSONDecodeError as exc:
         raise ValueError(f"grader output is not valid JSON: {exc}") from exc
     try:

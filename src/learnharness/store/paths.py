@@ -48,10 +48,15 @@ class StatePaths:
         return self.root / "disputes.jsonl"
 
     @property
+    def sources(self) -> Path:
+        """Source bank per course (mark schemes, so outside the vault). cf. repo.py."""
+        return self.root / "sources"
+
+    @property
     def grader_workdir(self) -> Path:
         """Neutral cwd for grader subprocesses. cf. grading/runners.py."""
         return self.root / "grader-workdir"
 
     def ensure(self) -> None:
-        for d in (self.root, self.items, self.keys, self.grader_workdir):
+        for d in (self.root, self.items, self.keys, self.sources, self.grader_workdir):
             d.mkdir(parents=True, exist_ok=True)

@@ -6,14 +6,19 @@
   keys/<id>.json    AnswerKey (reference, rubric, check). Never inside the vault.
   attempts.jsonl    one Attempt per submission, append-only
   disputes.jsonl    contested grades, append-only (calibration data)
+  sources/<course>.jsonl       source bank: questions found with mark schemes (BankEntry)
+  sources/<course>.used.json   ids of bank entries already used by an item
 """
 
 from __future__ import annotations
 
+import json
+
 from learnharness.model.activities import AnswerKey, Item
 from learnharness.model.grades import Attempt
 from learnharness.model.learner import LearnerModel
-from learnharness.store.jsonio import append_jsonl, read_json, read_jsonl, write_json
+from learnharness.model.sources import BankEntry
+from learnharness.store.jsonio import append_jsonl, read_json, read_jsonl, write_json, write_text_atomic
 from learnharness.store.paths import StatePaths
 
 
@@ -66,3 +71,21 @@ class StateRepo:
 
     def append_dispute(self, record: dict) -> None:
         append_jsonl(self.paths.disputes, record)
+
+    # source bank
+    def save_bank(self, course_id: str, entries: list[BankEntry]) -> None:
+        text = "".join(json.dumps(e.to_dict(), ensure_ascii=False) + "\n" for e in entries)
+        write_text_atomic(self.paths.sources / f"{course_id}.jsonl", text)
+
+    def load_bank(self, course_id: str) -> list[BankEntry]:
+        return [BankEntry.from_dict(d) for d in read_jsonl(self.paths.sources / f"{course_id}.jsonl")]
+
+    def unused_bank(self, course_id: str, topic_id: str) -> list[BankEntry]:
+        used = set(read_json(self.paths.sources / f"{course_id}.used.json", default=[]))
+        return [e for e in self.load_bank(course_id) if e.topic_id == topic_id and e.id not in used]
+
+    def mark_bank_used(self, course_id: str, entry_id: str) -> None:
+        path = self.paths.sources / f"{course_id}.used.json"
+        used = read_json(path, default=[])
+        if entry_id not in used:
+            write_json(path, [*used, entry_id])

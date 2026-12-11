@@ -10,6 +10,13 @@ Example:
     [search_runners.agy]                   # command for calls that browse the web
     command = ["agy", "-p", "{prompt}"]
 
+    [discovery]
+    runner = "claude"                  # runs `learn discover` (web search)
+    [generation]
+    mode = "oneshot"                   # "oneshot": the engine writes items | "session": the agent does
+    writer = "claude"                  # writes items; use a different family from the graders
+    checker_writer = "claude-haiku"    # writes check scripts
+
 cf. grading/runners.py for the default runner commands.
 """
 
@@ -35,6 +42,16 @@ class Config:
     runner_commands: dict[str, list[str]] = field(default_factory=dict)
     search_commands: dict[str, list[str]] = field(default_factory=dict)
     runner_pty: frozenset[str] = frozenset()
+    discovery_runner: str = "claude"
+    generation_mode: str = "oneshot"
+    writer: str = "claude"
+    checker_writer: str = "claude-haiku"
+    warnings: list[str] = field(default_factory=list)
+
+
+def family(runner: str) -> str:
+    """claude and claude-haiku are one model family; likewise any "<cli>-<model>"."""
+    return runner.split("-")[0]
 
 
 def load_config(vault: Path) -> Config:
@@ -48,7 +65,11 @@ def load_config(vault: Path) -> Config:
     runners = {name: list(spec["command"]) for name, spec in data.get("runners", {}).items() if "command" in spec}
     search = {name: list(spec["command"]) for name, spec in data.get("search_runners", {}).items() if "command" in spec}
     pty = frozenset(name for name, spec in data.get("runners", {}).items() if spec.get("pty"))
-    return Config(
+    gen, disc = data.get("generation", {}), data.get("discovery", {})
+    mode = gen.get("mode", "oneshot")
+    if mode not in ("oneshot", "session"):
+        raise ValueError(f"[generation] mode must be 'oneshot' or 'session', not {mode!r}")
+    cfg = Config(
         vault=vault,
         state_dir=state_dir,
         course=data.get("course", "intro-probability"),
@@ -58,4 +79,14 @@ def load_config(vault: Path) -> Config:
         runner_commands=runners,
         search_commands=search,
         runner_pty=pty,
+        discovery_runner=disc.get("runner", "claude"),
+        generation_mode=mode,
+        writer=gen.get("writer", "claude"),
+        checker_writer=gen.get("checker_writer", "claude-haiku"),
     )
+    if mode == "oneshot" and cfg.graders and family(cfg.writer) == family(cfg.graders[0]):
+        cfg.warnings.append(
+            f"the writer ({cfg.writer}) and the first grader ({cfg.graders[0]}) are the same model family; "
+            "a model grading its own questions is less reliable. Set [generation] writer to another family."
+        )
+    return cfg

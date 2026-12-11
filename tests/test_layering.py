@@ -10,6 +10,7 @@ ALLOWED = {
     "checking": {"model", "checking"},
     "notes": {"model", "notes"},
     "grading": {"model", "grading"},
+    "discovery": {"model", "grading", "discovery"},
     "store": {"model", "store"},
 }
 

@@ -5,6 +5,7 @@
   status            print course progress for a vault
   courses           list available courses
   try-grader NAME   check that a grader CLI answers in the expected format
+  discover SUBJECT  find a syllabus and real questions; write courses/<id>.yaml
   smoke [NAME ...]  grading, empty-output and web-search checks per runner
 The vault defaults to $LEARN_VAULT, then the current directory.
 """
@@ -65,6 +66,33 @@ def _cmd_try_grader(a) -> int:
     return 0 if ok else 1
 
 
+def _cmd_discover(a) -> int:
+    import tempfile
+
+    from learnharness.discovery.fetch import HttpFetcher
+    from learnharness.engine.discover import DiscoveryError, run_discovery
+    from learnharness.grading.runners import make_runner
+    from learnharness.store.config import load_config
+    from learnharness.store.paths import StatePaths
+    from learnharness.store.repo import StateRepo
+
+    vault = _vault(a.vault)
+    config = load_config(vault)
+    syllabus = Path(a.source).read_text(encoding="utf-8") if a.source else None
+    repo = StateRepo(StatePaths(config.state_dir))
+    with tempfile.TemporaryDirectory() as tmp:  # neutral cwd
+        runner = make_runner(config.discovery_runner, config.runner_commands, cwd=tmp, timeout=1200.0,
+                             search=config.search_commands, pty=config.discovery_runner in config.runner_pty)
+        print(f"Discovering with {config.discovery_runner} (web search; this can take several minutes) ...", file=sys.stderr)
+        try:
+            result = run_discovery(vault, repo, runner, HttpFetcher(), a.subject, syllabus)
+        except DiscoveryError as exc:
+            print(f"discover failed: {exc}", file=sys.stderr)
+            return 1
+    print(result.summary)
+    return 0
+
+
 def _cmd_smoke(a) -> int:
     import shutil
     import tempfile
@@ -112,6 +140,11 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("try-grader")
     s.add_argument("name", help="claude, codex, agy, gemini or mock")
     s.set_defaults(fn=_cmd_try_grader)
+    s = sub.add_parser("discover", help="find a syllabus and real questions for a subject, and write a course")
+    s.add_argument("subject", help='subject or goal, e.g. "introductory probability"')
+    s.add_argument("--vault")
+    s.add_argument("--from", dest="source", metavar="FILE", help="a syllabus you already have (Markdown or text)")
+    s.set_defaults(fn=_cmd_discover)
     s = sub.add_parser("smoke", help="check each runner: grading, empty output, web search")
     s.add_argument("names", nargs="*", help="claude, codex, agy, gemini, claude-haiku (default: all on PATH)")
     s.add_argument("--vault")
