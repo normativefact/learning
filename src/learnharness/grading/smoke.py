@@ -93,6 +93,7 @@ def _ping(runner: Runner) -> Check:
 
 def _search(runner: Runner, token: str, url: str) -> Check:
     prompt = (f"Fetch {url} and reply with the exact text of the file and nothing else. "
+              "Use any tool you have: web search or fetch, or curl in a shell. "
               "Do not guess; if you cannot fetch it, say FETCH FAILED.")
     try:
         out = runner.run(prompt)

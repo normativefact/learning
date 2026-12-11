@@ -4,7 +4,7 @@ Subject or goal: {subject}
 
 {syllabus_block}
 
-Use web search and page fetching to do this. Work in this order:
+Use web search and page fetching to do this. If your search tool cannot open a page, fetch it with curl in a shell. Work in this order:
 
 1. {syllabus_step}
 2. For each topic, look for questions that come with their answers, in this order of preference:

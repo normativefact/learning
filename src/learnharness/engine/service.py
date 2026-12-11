@@ -11,10 +11,10 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from learnharness.checking.parsing import to_expr
-from learnharness.engine import assist, submit
+from learnharness.engine import assist, oneshot, submit
 from learnharness.engine.errors import TutorError
 from learnharness.engine.session import Phase, SessionState
+from learnharness.engine.validate import validate_item
 from learnharness.model.activities import ActivityKind, ActivitySpec, AnswerKey, CheckSpec, Item
 from learnharness.model.topics import Course
 from learnharness.notes.render import item_section, note_header
@@ -31,8 +31,10 @@ def local_now() -> datetime:
 
 
 class TutorService:
-    def __init__(self, config: Config, course: Course, repo: StateRepo, runners: list, clock=local_now):
+    def __init__(self, config: Config, course: Course, repo: StateRepo, runners: list, clock=local_now,
+                 writer=None, checker=None):
         self.config, self.course, self.repo, self.runners, self.clock = config, course, repo, runners, clock
+        self.writer, self.checker = writer, checker  # item writer and check-script writer (one-shot mode)
 
     # ---- session state helpers (used by submit.py and assist.py too)
     def load_session(self) -> SessionState:
@@ -57,7 +59,9 @@ class TutorService:
             "phase": s.phase.value,
             "current_item": s.item_id,
             "next_topic": upcoming.title if upcoming else None,
+            "generation": self.config.generation_mode,
             "topics": topics,
+            **({"warnings": self.config.warnings} if self.config.warnings else {}),
         }
 
     def next(self) -> dict:
@@ -76,6 +80,14 @@ class TutorService:
         s.phase, s.pending_spec = Phase.AWAITING_ITEM, spec.to_dict()
         self.save_session(s)
         self.repo.save_learner(learner)
+        if self.config.generation_mode == "oneshot" and self.writer is not None:
+            try:
+                return oneshot.generate_and_register(self, spec, topic)
+            except oneshot.GenerationError as exc:
+                return {**spec.to_dict(), "fallback": "session", "next_step": (
+                    f"The engine's writer failed ({exc}), so this activity falls back to session mode: "
+                    "write the content as the brief says, then call tutor_register_item. Tell the learner about the fallback in one line."
+                )}
         return {**spec.to_dict(), "next_step": "Write the content as the brief says, then call tutor_register_item."}
 
     def register_item(
@@ -91,18 +103,8 @@ class TutorService:
         s = self.load_session()
         s.require(Phase.AWAITING_ITEM, action="register an item")
         spec = ActivitySpec.from_dict(s.pending_spec)
-        check = _validate_item(spec, content_md, reference_solution, rubric, final_answer, check_type, tolerance)
-        now = self.clock()
-        item = Item(
-            id=uuid.uuid4().hex[:8], kind=spec.kind, topic_id=spec.topic_id, fade_level=spec.fade_level,
-            content_md=content_md, note_path=self.note_path_for_today(), created_at=now.isoformat(),
-            hints=list(hints or []),
-        )
-        self.repo.save_item(item, AnswerKey(item.id, reference_solution, rubric, check))
-        text = read_note(self.config.vault, item.note_path) or note_header(now.strftime("%Y-%m-%d"))
-        write_note(self.config.vault, item.note_path, text + item_section(item, spec.topic_title, now.strftime("%H:%M")))
-        s.phase, s.pending_spec, s.item_id, s.hints_given = Phase.AWAITING_ANSWER, None, item.id, 0
-        self.save_session(s)
+        check = validate_item(spec, content_md, reference_solution, rubric, final_answer, check_type, tolerance)
+        item = self.store_item(spec, s, content_md, reference_solution, rubric, check, list(hints or []))
         return {
             "item_id": item.id,
             "note": item.note_path,
@@ -111,6 +113,22 @@ class TutorService:
                 "'Your answer'. Do not repeat the content in chat. When they say they are done, call tutor_submit."
             ),
         }
+
+    def store_item(self, spec: ActivitySpec, s: SessionState, content_md: str, reference_solution: str, rubric: str,
+                   check: CheckSpec, hints: list[str], tags: dict | None = None, key_extra: dict | None = None) -> Item:
+        """The one path by which an item reaches the learner's note (session and one-shot mode)."""
+        now = self.clock()
+        item = Item(
+            id=uuid.uuid4().hex[:8], kind=spec.kind, topic_id=spec.topic_id, fade_level=spec.fade_level,
+            content_md=content_md, note_path=self.note_path_for_today(), created_at=now.isoformat(),
+            hints=hints, **(tags or {}),
+        )
+        self.repo.save_item(item, AnswerKey(item.id, reference_solution, rubric, check, **(key_extra or {})))
+        text = read_note(self.config.vault, item.note_path) or note_header(now.strftime("%Y-%m-%d"))
+        write_note(self.config.vault, item.note_path, text + item_section(item, spec.topic_title, now.strftime("%H:%M")))
+        s.phase, s.pending_spec, s.item_id, s.hints_given = Phase.AWAITING_ANSWER, None, item.id, 0
+        self.save_session(s)
+        return item
 
     # ---- delegated tools
     def submit(self) -> dict:
@@ -128,25 +146,3 @@ class TutorService:
 
 def _record_view(r) -> dict:
     return {"stage": r.stage.value, "mode": r.mode.value, "mastery": round(r.mastery, 2), "fade_level": r.fade_level}
-
-
-def _validate_item(spec, content_md, reference_solution, rubric, final_answer, check_type, tolerance) -> CheckSpec:
-    if not content_md.strip():
-        raise TutorError("content_md is empty.")
-    if not reference_solution.strip():
-        raise TutorError("reference_solution is required.")
-    if spec.graded and not rubric.strip():
-        raise TutorError("rubric is required for graded activities.")
-    ref = reference_solution.strip()
-    if len(ref) > 40 and ref in content_md:
-        raise TutorError("content_md contains the reference solution. Remove it; the learner must not see it.")
-    if check_type not in ("none", "symbolic", "numeric"):
-        raise TutorError("check_type must be 'none', 'symbolic' or 'numeric'.")
-    if check_type != "none":
-        if not final_answer:
-            raise TutorError(f"check_type '{check_type}' needs final_answer.")
-        try:
-            to_expr(final_answer)
-        except ValueError as exc:
-            raise TutorError(f"final_answer is not valid sympy syntax: {exc}") from exc
-    return CheckSpec(type=check_type, answer=final_answer if check_type != "none" else None, tolerance=tolerance)

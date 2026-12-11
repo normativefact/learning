@@ -20,11 +20,19 @@ class FakeClock:
         return self.t
 
 
+def set_generation(vault, mode: str, writer: str = "mock") -> None:
+    """Rewrite the [generation] table in a vault's learn.toml."""
+    path = vault / "learn.toml"
+    head = path.read_text().split("[generation]")[0].rstrip()
+    path.write_text(f'{head}\n\n[generation]\nmode = "{mode}"\nwriter = "{writer}"\nchecker_writer = "{writer}"\n')
+
+
 @pytest.fixture
 def vault(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     v = tmp_path / "vault"
     init_vault(v, "intro-probability", ["mock"])
+    set_generation(v, "session")  # the v0 tests drive item writing themselves
     return v
 
 
