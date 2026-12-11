@@ -6,7 +6,9 @@ Example:
     diagnose_new_topics = true
     # state_dir = "/abs/path"          # default: outside the vault, cf. paths.py
     [runners.agy]
-    command = ["agy-bridge", "{prompt}"]
+    command = ["agy-bridge", "{prompt}"]   # or: pty = true (run under a pseudo-terminal)
+    [search_runners.agy]                   # command for calls that browse the web
+    command = ["agy", "-p", "{prompt}"]
 
 cf. grading/runners.py for the default runner commands.
 """
@@ -31,6 +33,8 @@ class Config:
     diagnose_new_topics: bool = True
     sessions_dir: str = "sessions"
     runner_commands: dict[str, list[str]] = field(default_factory=dict)
+    search_commands: dict[str, list[str]] = field(default_factory=dict)
+    runner_pty: frozenset[str] = frozenset()
 
 
 def load_config(vault: Path) -> Config:
@@ -42,6 +46,8 @@ def load_config(vault: Path) -> Config:
     if isinstance(graders, str):
         graders = [graders]
     runners = {name: list(spec["command"]) for name, spec in data.get("runners", {}).items() if "command" in spec}
+    search = {name: list(spec["command"]) for name, spec in data.get("search_runners", {}).items() if "command" in spec}
+    pty = frozenset(name for name, spec in data.get("runners", {}).items() if spec.get("pty"))
     return Config(
         vault=vault,
         state_dir=state_dir,
@@ -50,4 +56,6 @@ def load_config(vault: Path) -> Config:
         diagnose_new_topics=bool(data.get("diagnose_new_topics", True)),
         sessions_dir=data.get("sessions_dir", "sessions"),
         runner_commands=runners,
+        search_commands=search,
+        runner_pty=pty,
     )

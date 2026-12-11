@@ -22,7 +22,7 @@ def build_service(vault: Path, runners: list[Runner] | None = None) -> TutorServ
     repo = StateRepo(paths)
     if runners is None:
         runners = [
-            make_runner(name, config.runner_commands, cwd=str(paths.grader_workdir))
+            make_runner(name, config.runner_commands, cwd=str(paths.grader_workdir), pty=name in config.runner_pty)
             for name in config.graders
         ]
     return TutorService(config=config, course=course, repo=repo, runners=runners)

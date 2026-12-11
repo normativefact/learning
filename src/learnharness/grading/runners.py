@@ -5,6 +5,7 @@ lists; "{prompt}" is replaced by the prompt, and if no element contains it the
 prompt goes to stdin. Override commands in the vault's learn.toml
 (cf. store/config.py, [runners.<name>] command = [...]).
 
+Runners may run under a pseudo-terminal (`pty = true`, cf. ptyrun.py).
 Runners execute in a neutral working directory (cf. engine/factory.py) so the
 grader does not load the vault's tutor instructions or MCP server.
 """
@@ -15,6 +16,8 @@ import subprocess
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from learnharness.grading.ptyrun import run_in_pty
+
 DEFAULT_COMMANDS: dict[str, list[str]] = {
     "claude": ["claude", "-p", "{prompt}"],
     "codex": ["codex", "exec", "--skip-git-repo-check", "{prompt}"],
@@ -22,11 +25,26 @@ DEFAULT_COMMANDS: dict[str, list[str]] = {
     # if so, point this at agy-headless-bridge's `agy-bridge` instead.
     "agy": ["agy", "-p", "{prompt}"],
     "gemini": ["gemini", "-p", "{prompt}"],
+    "claude-haiku": ["claude", "-p", "--model", "haiku", "{prompt}"],
+}
+
+# Commands for calls that must browse the web. Search needs different flags from
+# grading. A name missing here falls back to DEFAULT_COMMANDS. Override with
+# [search_runners.<name>] command = [...] in learn.toml.
+SEARCH_COMMANDS: dict[str, list[str]] = {
+    "claude": ["claude", "-p", "--allowedTools", "WebSearch,WebFetch", "{prompt}"],
+    "claude-haiku": ["claude", "-p", "--model", "haiku", "--allowedTools", "WebSearch,WebFetch", "{prompt}"],
+    "codex": ["codex", "exec", "--skip-git-repo-check", "--search", "{prompt}"],
+    # agy: no known headless search flags yet; same as grading until the smoke test says otherwise.
 }
 
 
 class RunnerError(RuntimeError):
     pass
+
+
+class EmptyOutputError(RunnerError):
+    """The command exited 0 but printed nothing."""
 
 
 class Runner(Protocol):
@@ -41,28 +59,28 @@ class CommandRunner:
     argv: list[str]
     cwd: str | None = None
     timeout: float = 300.0
+    pty: bool = False  # run under a pseudo-terminal, cf. ptyrun.py
 
     def run(self, prompt: str) -> str:
         uses_arg = any("{prompt}" in a for a in self.argv)
         argv = [a.replace("{prompt}", prompt) for a in self.argv]
+        stdin = None if uses_arg else prompt
         try:
-            proc = subprocess.run(
-                argv,
-                input=None if uses_arg else prompt,
-                capture_output=True,
-                text=True,
-                timeout=self.timeout,
-                cwd=self.cwd,
-            )
+            if self.pty:
+                code, out, err = run_in_pty(argv, stdin, self.cwd, self.timeout)
+            else:
+                proc = subprocess.run(argv, input=stdin, capture_output=True, text=True,
+                                      timeout=self.timeout, cwd=self.cwd)
+                code, out, err = proc.returncode, proc.stdout, proc.stderr
         except FileNotFoundError as exc:
             raise RunnerError(f"{self.name}: command not found ({argv[0]})") from exc
         except subprocess.TimeoutExpired as exc:
             raise RunnerError(f"{self.name}: timed out after {self.timeout:.0f}s") from exc
-        if proc.returncode != 0:
-            raise RunnerError(f"{self.name}: exit {proc.returncode}: {proc.stderr.strip()[-500:]}")
-        if not proc.stdout.strip():
-            raise RunnerError(f"{self.name}: empty output")
-        return proc.stdout
+        if code != 0:
+            raise RunnerError(f"{self.name}: exit {code}: {err.strip()[-500:]}")
+        if not out.strip():
+            raise EmptyOutputError(f"{self.name}: empty output")
+        return out
 
 
 @dataclass
@@ -86,10 +104,21 @@ class MockRunner:
         )
 
 
-def make_runner(name: str, overrides: dict[str, list[str]] | None = None, cwd: str | None = None) -> Runner:
+def make_runner(
+    name: str,
+    overrides: dict[str, list[str]] | None = None,
+    cwd: str | None = None,
+    search: dict[str, list[str]] | None = None,
+    pty: bool = False,
+    timeout: float = 300.0,
+) -> Runner:
+    """Build a runner. Pass `search` (the [search_runners] overrides, possibly empty)
+    to get the web-search variant of the command."""
     if name == "mock":
         return MockRunner()
     commands = {**DEFAULT_COMMANDS, **(overrides or {})}
     if name not in commands:
-        raise ValueError(f"unknown grader {name!r}; known: {', '.join(sorted(commands))}, mock")
-    return CommandRunner(name=name, argv=list(commands[name]), cwd=cwd)
+        raise ValueError(f"unknown runner {name!r}; known: {', '.join(sorted(commands))}, mock")
+    if search is not None:
+        commands = {**commands, **SEARCH_COMMANDS, **search}
+    return CommandRunner(name=name, argv=list(commands[name]), cwd=cwd, pty=pty, timeout=timeout)
