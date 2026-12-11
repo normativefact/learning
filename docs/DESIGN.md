@@ -48,8 +48,9 @@ Evidence behind the choices:
   created. It sees nothing of the tutoring conversation and runs from a neutral
   directory so it does not load the vault's tutor instructions.
 - A wrong final answer caps the model's score at 0.6.
-- Disputes get a second opinion from another grader and are logged as
-  calibration data.
+- Disputes are logged as calibration data (`engine/assist.py`); they do not
+  change the grade or the learner record. A second opinion from another grader
+  is planned but not built.
 
 ## Information hiding
 
