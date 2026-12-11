@@ -9,3 +9,11 @@ dist/
 .devenv*
 devenv.local.nix
 .direnv
+# Obsidian (volatile state & vault-wide)
+**/.obsidian/workspace.json
+**/.obsidian/workspace-mobile.json
+**/.obsidian/graph.json
+**/.obsidian/cache
+.trash/
+.DS_Store
+Thumbs.db

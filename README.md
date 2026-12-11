@@ -12,8 +12,10 @@ Prototype (v0). Tested end to end with a mock grader and over the real MCP stdio
 
 ## Quick start
 
+Enter the dev environment with [devenv](https://devenv.sh/) (which sets up Python 3.11+ and syncs dependencies via `uv` automatically):
+
 ```bash
-pip install -e .                      # Python 3.11+
+devenv shell                          # or use direnv; without devenv: uv sync
 learn init-vault ~/LearningVault --grader codex --grader claude
 learn try-grader codex                # check the grader CLI answers in the right format
 cd ~/LearningVault && claude          # then type /learn
@@ -38,8 +40,16 @@ Pick a grader from a different model family than the CLI you tutor in (for examp
 
 ## Development
 
+Inside `devenv shell`, `uv` automatically installs the `dev` extra (`pytest`):
+
 ```bash
-pip install -e ".[dev]" && pytest
+pytest                                # or `devenv test` from outside the shell
+```
+
+Without `devenv`:
+
+```bash
+uv sync --all-extras && uv run pytest
 ```
 
 Agents working on the code: start with [AGENTS.md](AGENTS.md).
