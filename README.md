@@ -2,13 +2,13 @@
 
 A tutoring engine for learning math and statistics with the CLI agents you already pay for (Claude Code, Codex, Antigravity). No API keys or per-token costs.
 
-The engine is a local MCP server. It decides what you learn next and how (worked examples, productive failure, fading, analysis questions), stores answer keys out of your sight, and has a *different* model grade your answers. The CLI agent only writes content to the engine's briefs. You read and answer in Obsidian.
+The engine is a local MCP server. It decides what you learn next and how (worked examples, productive failure, fading, analysis questions), stores answer keys out of your sight, and has a *different* model grade your answers. In one-shot mode (the default) the engine has a separate writer model produce each activity, so the CLI agent never sees an answer key; it only tells you where the note is. You read and answer in Obsidian.
 
 Design: [docs/DESIGN.md](docs/DESIGN.md). Code map: [docs/CODEMAP.md](docs/CODEMAP.md).
 
 ## Status
 
-Prototype (v0). Tested end to end with a mock grader and over the real MCP stdio protocol. Not yet tested with a live Claude Code session or real graders. Codex and Antigravity configs are written but untested.
+Prototype. Tested end to end with a mock model and over the real MCP stdio protocol; `learn smoke` checks the real CLIs. Not yet tested in a live Claude Code session (protocol: [docs/LIVE_SESSION_CHECKLIST.md](docs/LIVE_SESSION_CHECKLIST.md)). Codex and Antigravity configs are written but untested.
 
 ## Quick start
 
@@ -37,6 +37,12 @@ Pick a grader from a different model family than the CLI you tutor in (for examp
 | `learn status --vault PATH` | Prints progress per topic |
 | `learn courses` | Lists courses |
 | `learn try-grader NAME` | Sends a test answer to a grader CLI and checks the reply |
+| `learn smoke [NAME ...] [--generate]` | Per runner: grading, empty output (retried under a pseudo-terminal), headless web search; times each. `--generate` also writes and times one item |
+| `learn discover "SUBJECT" [--from FILE]` | Finds a syllabus and real questions with mark schemes on the web, verifies every source in code, writes `courses/<id>.yaml` in the vault and the source bank outside it |
+
+## Settings
+
+`learn.toml` in the vault: `graders`, `[generation]` (`mode`, `writer`, `checker_writer`), `[discovery]`, `[runners.<name>]` (`command`, `pty = true`), `[search_runners.<name>]`. See `src/learnharness/store/config.py`.
 
 ## Development
 
