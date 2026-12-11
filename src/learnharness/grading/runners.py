@@ -15,10 +15,13 @@ from __future__ import annotations
 import os
 import signal
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Protocol
 
+from learnharness.grading.mock import MockRunner
 from learnharness.grading.ptyrun import run_in_pty
+
+__all__ = ["CommandRunner", "DEFAULT_COMMANDS", "EmptyOutputError", "MockRunner", "Runner", "RunnerError", "SEARCH_COMMANDS", "make_runner"]
 
 DEFAULT_COMMANDS: dict[str, list[str]] = {
     "claude": ["claude", "-p", "{prompt}"],
@@ -37,8 +40,11 @@ SEARCH_COMMANDS: dict[str, list[str]] = {
     # --allowedTools is variadic: it swallows a prompt that follows it, so the prompt comes first.
     "claude": ["claude", "-p", "{prompt}", "--allowedTools", "WebSearch,WebFetch"],
     "claude-haiku": ["claude", "-p", "{prompt}", "--model", "haiku", "--allowedTools", "WebSearch,WebFetch"],
-    # --search is a top-level codex flag, not a `codex exec` flag.
-    "codex": ["codex", "--search", "exec", "--skip-git-repo-check", "{prompt}"],
+    # --search is a top-level codex flag, not a `codex exec` flag. Its web_search tool cannot open
+    # an arbitrary URL ("browser tool could not access"); with network allowed in the sandbox it
+    # fetches with curl instead. This gives it a shell with network in its (neutral) working dir.
+    "codex": ["codex", "--search", "exec", "--skip-git-repo-check", "-s", "workspace-write",
+              "-c", "sandbox_workspace_write.network_access=true", "{prompt}"],
     # agy: no known headless search flags yet; same as grading until the smoke test says otherwise.
 }
 
@@ -101,27 +107,6 @@ class CommandRunner:
         if not out.strip():
             raise EmptyOutputError(f"{self.name}: empty output")
         return out
-
-
-@dataclass
-class MockRunner:
-    """Offline stand-in for tests and dry runs. Scores from the code check line."""
-
-    name: str = "mock"
-    calls: list[str] = field(default_factory=list)
-
-    def run(self, prompt: str) -> str:
-        self.calls.append(prompt)
-        if "Code check result: correct" in prompt:
-            score, verdict = 1.0, "correct"
-        elif "Code check result: incorrect" in prompt:
-            score, verdict = 0.3, "incorrect"
-        else:
-            score, verdict = 0.7, "partial"
-        return (
-            '{"score": %s, "verdict": "%s", "first_error": null, '
-            '"misconceptions": [], "feedback": "Mock grade (no model was called)."}' % (score, verdict)
-        )
 
 
 def make_runner(
