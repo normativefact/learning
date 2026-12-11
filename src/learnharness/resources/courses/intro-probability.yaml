@@ -1,0 +1,98 @@
+# A course is a list of topics in suggested order. Each topic:
+#   id        unique slug
+#   title     shown to the learner
+#   kind      fact | concept | procedure  (decides the beginner sequence; cf. pedagogy/progression.py)
+#   prereqs   topic ids that must be mastered first
+#   summary   what the topic covers; the content writer stays inside it
+#   sources   optional references the content writer should stay faithful to
+id: intro-probability
+title: Introductory probability
+topics:
+  - id: outcomes-events
+    title: Sample spaces and events
+    kind: concept
+    prereqs: []
+    summary: >
+      An experiment's sample space is the set of its possible outcomes; an event is a subset of it.
+      Union, intersection and complement of events, read as "or", "and" and "not".
+    sources: ["Blitzstein & Hwang, Introduction to Probability"]
+
+  - id: probability-axioms
+    title: Axioms of probability and their first consequences
+    kind: fact
+    prereqs: [outcomes-events]
+    summary: >
+      The three axioms (non-negativity, P(sample space) = 1, additivity for disjoint events) and their
+      direct consequences: the complement rule, P(empty set) = 0, and inclusion-exclusion for two events.
+
+  - id: counting
+    title: Counting
+    kind: procedure
+    prereqs: [outcomes-events]
+    summary: >
+      The multiplication principle, permutations, and combinations (binomial coefficients);
+      deciding whether order matters and whether repetition is allowed.
+
+  - id: classical-probability
+    title: Probability with equally likely outcomes
+    kind: procedure
+    prereqs: [counting, probability-axioms]
+    summary: >
+      When outcomes are equally likely, P(A) = |A| / |S|. Computing such probabilities by counting,
+      including complements ("at least one").
+
+  - id: conditional-probability
+    title: Conditional probability
+    kind: concept
+    prereqs: [probability-axioms]
+    summary: >
+      P(A | B) = P(A and B) / P(B) as restricting the sample space to B. The multiplication rule
+      P(A and B) = P(A | B) P(B). Why P(A | B) and P(B | A) differ.
+
+  - id: independence
+    title: Independence
+    kind: concept
+    prereqs: [conditional-probability]
+    summary: >
+      Events A and B are independent when P(A and B) = P(A) P(B), equivalently P(A | B) = P(A).
+      Independence versus disjointness; independence of several events.
+
+  - id: bayes-rule
+    title: The law of total probability and Bayes' rule
+    kind: procedure
+    prereqs: [conditional-probability]
+    summary: >
+      Splitting P(A) over a partition, and inverting conditional probabilities with Bayes' rule.
+      Base rates in diagnostic-test problems.
+
+  - id: random-variables
+    title: Random variables and distributions
+    kind: concept
+    prereqs: [probability-axioms]
+    summary: >
+      A random variable is a function from outcomes to numbers. Its probability mass function and
+      cumulative distribution function for discrete random variables.
+
+  - id: expectation
+    title: Expectation and linearity
+    kind: procedure
+    prereqs: [random-variables]
+    summary: >
+      E[X] as a probability-weighted average; linearity of expectation (including for dependent
+      variables) and indicator random variables.
+
+  - id: variance
+    title: Variance
+    kind: procedure
+    prereqs: [expectation]
+    summary: >
+      Var(X) = E[(X - E[X])^2] = E[X^2] - (E[X])^2; standard deviation; Var(aX + b); variance of a sum
+      of independent variables.
+
+  - id: binomial
+    title: The binomial distribution
+    kind: procedure
+    prereqs: [independence, counting, random-variables]
+    summary: >
+      Number of successes in n independent trials with success probability p: its PMF, when the model
+      applies, and its mean np and variance np(1 - p).

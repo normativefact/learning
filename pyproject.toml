@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "learnharness"
+version = "0.1.0"
+description = "A tutoring engine, served over MCP, for learning with CLI agents (Claude Code, Codex, Antigravity) on your own subscriptions."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp>=1.2",
+    "pyyaml>=6",
+    "sympy>=1.12",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+learn = "learnharness.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+learnharness = [
+    "pedagogy/briefs/*.md",
+    "grading/*.md",
+    "resources/courses/*.yaml",
+    "resources/vault_template/*.md",
+    "resources/vault_template/commands/*.md",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
