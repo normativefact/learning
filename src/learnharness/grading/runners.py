@@ -32,9 +32,11 @@ DEFAULT_COMMANDS: dict[str, list[str]] = {
 # grading. A name missing here falls back to DEFAULT_COMMANDS. Override with
 # [search_runners.<name>] command = [...] in learn.toml.
 SEARCH_COMMANDS: dict[str, list[str]] = {
-    "claude": ["claude", "-p", "--allowedTools", "WebSearch,WebFetch", "{prompt}"],
-    "claude-haiku": ["claude", "-p", "--model", "haiku", "--allowedTools", "WebSearch,WebFetch", "{prompt}"],
-    "codex": ["codex", "exec", "--skip-git-repo-check", "--search", "{prompt}"],
+    # --allowedTools is variadic: it swallows a prompt that follows it, so the prompt comes first.
+    "claude": ["claude", "-p", "{prompt}", "--allowedTools", "WebSearch,WebFetch"],
+    "claude-haiku": ["claude", "-p", "{prompt}", "--model", "haiku", "--allowedTools", "WebSearch,WebFetch"],
+    # --search is a top-level codex flag, not a `codex exec` flag.
+    "codex": ["codex", "--search", "exec", "--skip-git-repo-check", "{prompt}"],
     # agy: no known headless search flags yet; same as grading until the smoke test says otherwise.
 }
 

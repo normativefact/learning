@@ -82,8 +82,8 @@ def test_table_has_one_row_per_runner():
 
 def test_search_commands_and_haiku_defaults():
     r = make_runner("claude", search={})
-    assert isinstance(r, CommandRunner) and "--allowedTools" in r.argv
-    assert make_runner("codex", search={}).argv[:4] == ["codex", "exec", "--skip-git-repo-check", "--search"]
+    assert isinstance(r, CommandRunner) and r.argv.index("{prompt}") < r.argv.index("--allowedTools")
+    assert make_runner("codex", search={}).argv[:3] == ["codex", "--search", "exec"]
     assert make_runner("claude-haiku").argv == ["claude", "-p", "--model", "haiku", "{prompt}"]
     # agy has no search command yet: falls back to the grading one; learn.toml overrides
     assert make_runner("agy", search={}).argv == ["agy", "-p", "{prompt}"]
