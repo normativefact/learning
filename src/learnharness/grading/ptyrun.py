@@ -14,6 +14,7 @@ import os
 import pty
 import re
 import select
+import signal
 import subprocess
 import time
 
@@ -31,6 +32,7 @@ def run_in_pty(argv: list[str], stdin_text: str | None, cwd: str | None, timeout
             stderr=subprocess.PIPE,
             cwd=cwd,
             text=True,
+            start_new_session=True,
         )
     finally:
         os.close(slave)
@@ -46,7 +48,7 @@ def run_in_pty(argv: list[str], stdin_text: str | None, cwd: str | None, timeout
         while True:
             left = deadline - time.monotonic()
             if left <= 0:
-                proc.kill()
+                os.killpg(proc.pid, signal.SIGKILL)
                 proc.wait()
                 raise subprocess.TimeoutExpired(argv, timeout)
             ready, _, _ = select.select([master], [], [], min(left, 0.5))

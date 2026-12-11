@@ -106,3 +106,19 @@ def test_command_runner_empty_output_and_pty(tmp_path):
         raise AssertionError("expected EmptyOutputError")
     except EmptyOutputError:
         pass
+
+
+def test_timeout_kills_children_and_returns_promptly():
+    import time
+
+    from learnharness.grading.runners import RunnerError
+
+    for pty in (False, True):
+        r = CommandRunner("t", ["sh", "-c", "sleep 30 & wait"], timeout=1.0, pty=pty)
+        start = time.monotonic()
+        try:
+            r.run("x")
+            raise AssertionError("expected a timeout")
+        except RunnerError as exc:
+            assert "timed out" in str(exc)
+        assert time.monotonic() - start < 5

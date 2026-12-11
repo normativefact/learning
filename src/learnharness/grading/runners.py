@@ -12,6 +12,8 @@ grader does not load the vault's tutor instructions or MCP server.
 
 from __future__ import annotations
 
+import os
+import signal
 import subprocess
 from dataclasses import dataclass, field
 from typing import Protocol
@@ -55,6 +57,24 @@ class Runner(Protocol):
     def run(self, prompt: str) -> str: ...
 
 
+def _run_group(argv: list[str], stdin: str | None, cwd: str | None, timeout: float) -> tuple[int, str, str]:
+    """Run argv in its own process group, so a timeout kills the CLI's children too.
+
+    stdin is closed (not inherited) when the prompt is an argument: codex exec appends
+    piped stdin to the prompt and waits for EOF, so an inherited open pipe hangs it."""
+    proc = subprocess.Popen(
+        argv, stdin=subprocess.DEVNULL if stdin is None else subprocess.PIPE,
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=cwd, start_new_session=True,
+    )
+    try:
+        out, err = proc.communicate(stdin, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        os.killpg(proc.pid, signal.SIGKILL)
+        proc.communicate()
+        raise
+    return proc.returncode, out, err
+
+
 @dataclass
 class CommandRunner:
     name: str
@@ -71,9 +91,7 @@ class CommandRunner:
             if self.pty:
                 code, out, err = run_in_pty(argv, stdin, self.cwd, self.timeout)
             else:
-                proc = subprocess.run(argv, input=stdin, capture_output=True, text=True,
-                                      timeout=self.timeout, cwd=self.cwd)
-                code, out, err = proc.returncode, proc.stdout, proc.stderr
+                code, out, err = _run_group(argv, stdin, self.cwd, self.timeout)
         except FileNotFoundError as exc:
             raise RunnerError(f"{self.name}: command not found ({argv[0]})") from exc
         except subprocess.TimeoutExpired as exc:
