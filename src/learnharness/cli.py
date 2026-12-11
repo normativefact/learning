@@ -5,6 +5,7 @@
   status            print course progress for a vault
   courses           list available courses
   try-grader NAME   check that a grader CLI answers in the expected format
+  smoke [NAME ...]  grading, empty-output and web-search checks per runner
 The vault defaults to $LEARN_VAULT, then the current directory.
 """
 
@@ -54,19 +55,45 @@ def _cmd_courses(a) -> int:
 def _cmd_try_grader(a) -> int:
     import tempfile
 
-    from learnharness.grading.grader import grade_answer
     from learnharness.grading.runners import make_runner
-    from learnharness.model.grades import MechanicalResult
+    from learnharness.grading.smoke import run_grader_check
 
     with tempfile.TemporaryDirectory() as tmp:
-        runner = make_runner(a.name, cwd=tmp)
-        grade = grade_answer([runner], "practice", "What is 2 + 3? End with 'Final answer: ...'.",
-                             "2 + 3 = 5", "- Full credit for 5.", "2 + 3 = 6\nFinal answer: 6",
-                             MechanicalResult(checked=True, correct=False, detail="6 vs expected 5"))
+        ok, grade = run_grader_check(make_runner(a.name, cwd=tmp))
     print(json.dumps(grade.to_dict(), indent=2))
-    ok = grade.grader == a.name and grade.score < 0.5
     print("\nOK: grader answered in the expected format." if ok else "\nProblem: see the feedback field above.")
     return 0 if ok else 1
+
+
+def _cmd_smoke(a) -> int:
+    import shutil
+    import tempfile
+
+    from learnharness.grading.runners import DEFAULT_COMMANDS, make_runner
+    from learnharness.grading.smoke import format_table, smoke_runner, token_url
+    from learnharness.store.config import load_config
+
+    config = load_config(_vault(a.vault))
+    commands = {**DEFAULT_COMMANDS, **config.runner_commands}
+    names = a.names or [n for n, argv in commands.items() if shutil.which(argv[0])]
+    token = a.token
+    if token is None:
+        token_file = Path(__file__).resolve().parents[2] / "docs" / "smoke-token.txt"
+        if not token_file.exists():
+            print("docs/smoke-token.txt not found (not a source checkout?); pass --token.", file=sys.stderr)
+            return 2
+        token = token_file.read_text().strip()
+    url = token_url(a.branch)
+    rows = []
+    with tempfile.TemporaryDirectory() as tmp:  # neutral cwd, never the repo or a vault
+        for name in names:
+            def make(pty, search, name=name):
+                return make_runner(name, config.runner_commands, cwd=tmp, pty=pty,
+                                   search=config.search_commands if search else None, timeout=a.timeout)
+            print(f"smoke: {name} ...", file=sys.stderr, flush=True)
+            rows.append(smoke_runner(name, make, token, url, pty=name in config.runner_pty))
+    print(format_table(rows))
+    return 0 if all(r.grading.ok and r.empty.ok and r.search.ok for r in rows) else 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -85,6 +112,13 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("try-grader")
     s.add_argument("name", help="claude, codex, agy, gemini or mock")
     s.set_defaults(fn=_cmd_try_grader)
+    s = sub.add_parser("smoke", help="check each runner: grading, empty output, web search")
+    s.add_argument("names", nargs="*", help="claude, codex, agy, gemini, claude-haiku (default: all on PATH)")
+    s.add_argument("--vault")
+    s.add_argument("--branch", default="content-pipeline", help="branch holding docs/smoke-token.txt")
+    s.add_argument("--token", help="expected token (default: read docs/smoke-token.txt)")
+    s.add_argument("--timeout", type=float, default=240.0, help="seconds per call")
+    s.set_defaults(fn=_cmd_smoke)
     a = p.parse_args(argv)
     return a.fn(a)
 
