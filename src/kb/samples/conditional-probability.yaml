@@ -1,0 +1,148 @@
+# A compiled slice with two concepts. Hand-written, checked by `kb validate`.
+#
+# Semantics are finite on purpose:
+#   cases       the instances a concept is about (Omega_v)
+#   properties  questions with a definite answer on each case (functions case -> value)
+#   blocks      a tier's equivalence classes: cases that tier refuses to distinguish
+#   preserves   properties constant on every block (the validator recomputes this)
+#   omits       the rest (the validator recomputes this)
+#   bridge      a property that fails to descend here and descends at the next tier,
+#               plus a witness pair the current tier identifies and the property separates
+#
+# Values are quoted strings so equality is exact.
+
+id: conditional-probability-slice
+title: Conditional probability and independence (compiled slice)
+
+concepts:
+  - id: conditional-probability
+    title: Conditional probability
+    kind: concept
+    prereqs: []
+    summary: >
+      P(A | B) = P(A and B) / P(B) as restricting the sample space to B. The
+      multiplication rule and why P(A | B) and P(B | A) differ.
+    sources: ["Blitzstein & Hwang, Introduction to Probability"]
+    notation:
+      - symbol: "P(A | B)"
+        meaning: probability of A given B
+      - symbol: "P(A ∩ B)"
+        meaning: probability of A and B (joint probability)
+      - symbol: "P(A)"
+        meaning: probability of A
+      - symbol: "P(B)"
+        meaning: probability of B
+    cases:
+      c1: "P(B)=1/2, P(A∩B)=1/4, P(A)=1/2"
+      c2: "P(B)=1/2, P(A∩B)=1/4, P(A)=1/4"
+      c3: "P(B)=1/4, P(A∩B)=1/8, P(A)=1/2"
+      c4: "P(B)=1/2, P(A∩B)=1/8, P(A)=1/2"
+      c5: "P(B)=1/2, P(A∩B)=1/8, P(A)=1/8"
+      c6: "P(B)=3/4, P(A∩B)=1/4, P(A)=1/2"
+    properties:
+      - id: cond
+        question: "P(A | B)"
+        values: {c1: "1/2", c2: "1/2", c3: "1/2", c4: "1/4", c5: "1/4", c6: "1/3"}
+      - id: of_b
+        question: "P(B)"
+        values: {c1: "1/2", c2: "1/2", c3: "1/4", c4: "1/2", c5: "1/2", c6: "3/4"}
+      - id: joint
+        question: "P(A ∩ B)"
+        values: {c1: "1/4", c2: "1/4", c3: "1/8", c4: "1/8", c5: "1/8", c6: "1/4"}
+      - id: rev
+        question: "P(B | A)"
+        values: {c1: "1/2", c2: "1", c3: "1/4", c4: "1/4", c5: "1", c6: "1/2"}
+    tiers:
+      - level: 0
+        name: "Chance inside B"
+        blocks:
+          - [c1, c2, c3]
+          - [c4, c5]
+          - [c6]
+        preserves: [cond]
+        omits: [of_b, joint, rev]
+        bridge:
+          property: joint
+          witness: [c1, c3]
+        probes:
+          - "In words, what does P(A | B) measure?"
+      - level: 1
+        name: "Restrict to B and renormalise"
+        blocks:
+          - [c1, c2]
+          - [c3]
+          - [c4, c5]
+          - [c6]
+        preserves: [cond, of_b, joint]
+        omits: [rev]
+        bridge:
+          property: rev
+          witness: [c1, c2]
+        probes:
+          - "Compute P(A ∩ B) from P(A | B) and P(B) for a fresh case."
+      - level: 2
+        name: "The full joint picture"
+        blocks:
+          - [c1]
+          - [c2]
+          - [c3]
+          - [c4]
+          - [c5]
+          - [c6]
+        preserves: [cond, of_b, joint, rev]
+        omits: []
+        probes:
+          - "Given P(A | B), P(B) and P(A), compute P(B | A)."
+
+  - id: independence
+    title: Independence
+    kind: concept
+    prereqs: [conditional-probability]
+    summary: >
+      Events A and B are independent when P(A and B) = P(A) P(B), equivalently
+      P(A | B) = P(A). Independence versus disjointness.
+    sources: ["Blitzstein & Hwang, Introduction to Probability"]
+    notation:
+      - symbol: "P(A | B)"
+        meaning: probability of A given B
+      - symbol: "P(A ∩ B)"
+        meaning: probability of A and B (joint probability)
+      - symbol: "P(A)"
+        meaning: probability of A
+      - symbol: "P(B)"
+        meaning: probability of B
+    cases:
+      i1: "P(A)=1/2, P(B)=1/2, P(A∩B)=0 (disjoint)"
+      i2: "P(A)=1/2, P(B)=1/2, P(A∩B)=1/4"
+      i3: "P(A)=1/2, P(B)=1/4, P(A∩B)=1/8"
+      i4: "P(A)=1/2, P(B)=1/2, P(A∩B)=1/8"
+    properties:
+      - id: disjoint
+        question: "Are A and B disjoint?"
+        values: {i1: "yes", i2: "no", i3: "no", i4: "no"}
+      - id: independent
+        question: "Are A and B independent?"
+        values: {i1: "no", i2: "yes", i3: "yes", i4: "no"}
+    tiers:
+      - level: 0
+        name: "Unrelated means they never happen together"
+        blocks:
+          - [i1]
+          - [i2, i3, i4]
+        preserves: [disjoint]
+        omits: [independent]
+        bridge:
+          property: independent
+          witness: [i2, i4]
+        probes:
+          - "Two events of probability 1/2 cannot both happen. Are they independent?"
+      - level: 1
+        name: "Compare the joint probability with the product"
+        blocks:
+          - [i1]
+          - [i2, i3]
+          - [i4]
+        preserves: [disjoint, independent]
+        omits: []
+        probes:
+          - "Give a pair of disjoint events with positive probability and decide independence."

@@ -4,7 +4,7 @@ A tutoring engine for learning math and statistics with the CLI agents you alrea
 
 The engine is a local MCP server. It decides what you learn next and how (worked examples, productive failure, fading, analysis questions), stores answer keys out of your sight, and has a *different* model grade your answers. In one-shot mode (the default) the engine has a separate writer model produce each activity, so the CLI agent never sees an answer key; it only tells you where the note is. You read and answer in Obsidian.
 
-Design: [docs/DESIGN.md](docs/DESIGN.md). Code map: [docs/CODEMAP.md](docs/CODEMAP.md).
+Design: [docs/DESIGN.md](docs/DESIGN.md). Code map: [docs/CODEMAP.md](docs/CODEMAP.md). The separate knowledge database (`kb validate | project`): [docs/KNOWLEDGE_DB.md](docs/KNOWLEDGE_DB.md).
 
 ## Status
 

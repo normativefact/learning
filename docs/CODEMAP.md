@@ -114,6 +114,17 @@ Lower layers never import higher ones (enforced by `tests/test_layering.py`).
 - `cards.py`: Anki import file per topic; `clip.py`: clipboard (optional `pyperclip`) or BEGIN/END print
 - `activities.py`, `clock.py`, `errors.py`: activity names and labels, time, ProtoError
 
+## kb/ (separate package: the knowledge database)
+
+Not part of the harness: `kb` never imports `learnharness`. See `docs/KNOWLEDGE_DB.md`.
+- `model.py`: KnowledgeMap, Concept, Tier, Bridge, Property, Notation (pure data)
+- `load.py`: YAML map to model
+- `semantics.py`: `descending`, `failing_block` on the finite case model
+- `validate.py`: graph, notation, partition, refinement, descent and witness checks
+- `project.py`: map to the learnharness course YAML (the seam)
+- `cli.py`: `kb validate | project`
+- `samples/conditional-probability.yaml`: prototype two-concept slice
+
 ## Not built yet
 
 - A scheduler that uses the item tags (`question_type`, `solo_level`, `transfer`), prefetching items, and a second-opinion grader for disputes.

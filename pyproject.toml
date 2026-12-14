@@ -21,6 +21,7 @@ proto = ["pyperclip>=1.8"]
 
 [project.scripts]
 learn = "learnharness.cli:main"
+kb = "kb.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -35,6 +36,7 @@ learnharness = [
     "resources/vault_template/*.md",
     "resources/vault_template/commands/*.md",
 ]
+kb = ["samples/*.yaml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
