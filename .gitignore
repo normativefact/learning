@@ -17,3 +17,6 @@ devenv.local.nix
 .trash/
 .DS_Store
 Thumbs.db
+
+# Obsidian vault (all notes; untracked for now)
+/LearningVault/
