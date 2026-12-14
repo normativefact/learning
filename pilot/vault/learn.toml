@@ -3,6 +3,9 @@ course = "conditional-probability-slice"
 # Graders are tried in order. Pick a different model family from the CLI you tutor in.
 graders = ["codex"]
 diagnose_new_topics = true
+# Session notes (the only thing the learner reads/answers) go into the real Obsidian vault;
+# all harness config stays here in the workspace.
+sessions_dir = "/home/normativefact/projects/learning/LearningVault/sessions"
 
 [generation]
 # "oneshot": the engine has a writer model produce each activity, so the session agent never sees answers.
