@@ -22,3 +22,6 @@ Thumbs.db
 /LearningVault/
 
 /LearningVault/pdfs/
+# pilot workspace runtime files
+/pilot/vault/sessions
+/pilot/vault/.obsidian/
