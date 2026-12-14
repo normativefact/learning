@@ -1,0 +1,10 @@
+{
+  "enabledMcpjsonServers": [
+    "tutor"
+  ],
+  "permissions": {
+    "allow": [
+      "mcp__tutor"
+    ]
+  }
+}

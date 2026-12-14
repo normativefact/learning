@@ -11,6 +11,7 @@ cf. engine/service.py for where briefs are attached to an ActivitySpec.
 
 from __future__ import annotations
 
+import json
 from importlib.resources import files
 
 from learnharness.model.activities import ActivityKind
@@ -41,6 +42,35 @@ def _values(topic: Topic, fade_level: int, prereq_titles: list[str] | None, cont
     return values
 
 
+def _tier_block(tier_view: dict, with_probe_field: bool) -> str:
+    tier = tier_view.get("tier") or {}
+    lines = [
+        "## Tier context (knowledge database)",
+        "",
+        f"You are writing for tier {tier.get('level')} of this concept. Stay strictly inside this tier's "
+        "`preserves`: do not ask about properties listed under `omits`, and do not use answers from other tiers.",
+    ]
+    bridge = tier.get("bridge")
+    if bridge:
+        values = " and ".join(str(v) for v in bridge.get("witness_values") or [])
+        lines.append(
+            f"Bridge: use the bridge property `{bridge.get('property_id')}` and its witness pair "
+            f"(differing values: {values}) to expose the distinction the next tier resolves."
+        )
+    else:
+        lines.append("This is the finest tier, so it has no bridge.")
+    lines.append(
+        "Probe seeds: prefer one of the probes listed under `probes` as the starting point "
+        "(each seed has an `id` and its `properties`)."
+    )
+    if with_probe_field:
+        lines.append(
+            "If you build on a probe seed, set `probe_id` to that probe's `id`; otherwise set `probe_id` to null."
+        )
+    lines += ["", "```json", json.dumps(tier_view, indent=2, ensure_ascii=False), "```"]
+    return "\n".join(lines)
+
+
 def render_brief(
     kind: ActivityKind,
     topic: Topic,
@@ -49,12 +79,20 @@ def render_brief(
     context: dict | None = None,
     contract: str | None = "_contract",
     extra: dict | None = None,
+    tier_view: dict | None = None,
 ) -> str:
     """contract=None renders the brief alone (cf. proto/writer.py, which adds its own wrapper)."""
     values = _values(topic, fade_level, prereq_titles, context)
     values.update(extra or {})
     body = _template(kind.value).format_map(values).rstrip()
-    return body + "\n" if contract is None else body + "\n\n" + _template(contract).format_map(values)
+    if contract is None:
+        text = body + "\n"
+    else:
+        text = body + "\n\n" + _template(contract).format_map(values)
+    if tier_view is not None:
+        block = _tier_block(tier_view, contract == "_contract_oneshot")
+        text = text.rstrip("\n") + "\n\n" + block + "\n"
+    return text
 
 
 def _bank_block(entries: list[BankEntry]) -> str:
@@ -78,10 +116,11 @@ def render_writer_prompt(
     prereq_titles: list[str],
     context: dict,
     bank: list[BankEntry],
+    tier_view: dict | None = None,
 ) -> str:
     types = "\n".join(f"- `{q.id}`: {q.description}" for q in topic.question_types) or "(none given; use \"\")"
     return render_brief(kind, topic, fade_level, prereq_titles, context, "_contract_oneshot",
-                        {"question_types": types, "bank": _bank_block(bank)})
+                        {"question_types": types, "bank": _bank_block(bank)}, tier_view=tier_view)
 
 
 def render_check_script_prompt(reference: str, description: str, wrong_answers: list[str], failure: str | None = None) -> str:

@@ -1,0 +1,3 @@
+[mcp_servers.tutor]
+command = "/home/normativefact/projects/learning/.venv/bin/python"
+args = ["-m", "learnharness", "serve", "--vault", "/home/normativefact/projects/learning/pilot/vault"]

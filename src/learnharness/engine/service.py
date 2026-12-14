@@ -22,6 +22,7 @@ from learnharness.pedagogy.briefs import render_brief
 from learnharness.pedagogy.policy import next_activity
 from learnharness.pedagogy.sequencing import next_topic
 from learnharness.store.config import Config
+from learnharness.store.kb import writer_view_for
 from learnharness.store.notes_io import read_note, write_note
 from learnharness.store.repo import StateRepo
 
@@ -32,9 +33,10 @@ def local_now() -> datetime:
 
 class TutorService:
     def __init__(self, config: Config, course: Course, repo: StateRepo, runners: list, clock=local_now,
-                 writer=None, checker=None):
+                 writer=None, checker=None, kb_map=None):
         self.config, self.course, self.repo, self.runners, self.clock = config, course, repo, runners, clock
         self.writer, self.checker = writer, checker  # item writer and check-script writer (one-shot mode)
+        self.kb_map = kb_map  # KnowledgeMap when the course comes from kb, else None
 
     # ---- session state helpers (used by submit.py and assist.py too)
     def load_session(self) -> SessionState:
@@ -73,10 +75,15 @@ class TutorService:
         topic = next_topic(self.course, learner)
         if topic is None:
             return {"done": True, "message": "Every topic in this course is mastered."}
-        kind, fade = next_activity(learner.record(topic.id), topic, self.config.diagnose_new_topics)
+        record = learner.record(topic.id)
+        kind, fade = next_activity(record, topic, self.config.diagnose_new_topics)
         context = assist.consolidation_context(self, topic.id) if kind is ActivityKind.CONSOLIDATION else {}
         prereqs = [self.course.topic(p).title for p in topic.prereqs]
-        spec = ActivitySpec(kind, topic.id, topic.title, fade, render_brief(kind, topic, fade, prereqs, context), context)
+        tier_view = writer_view_for(self.kb_map, topic.id, record.tier)
+        spec = ActivitySpec(
+            kind, topic.id, topic.title, fade,
+            render_brief(kind, topic, fade, prereqs, context, tier_view=tier_view), context,
+        )
         s.phase, s.pending_spec = Phase.AWAITING_ITEM, spec.to_dict()
         self.save_session(s)
         self.repo.save_learner(learner)
@@ -145,4 +152,5 @@ class TutorService:
 
 
 def _record_view(r) -> dict:
-    return {"stage": r.stage.value, "mode": r.mode.value, "mastery": round(r.mastery, 2), "fade_level": r.fade_level}
+    return {"stage": r.stage.value, "mode": r.mode.value, "mastery": round(r.mastery, 2),
+            "fade_level": r.fade_level, "tier": r.tier}

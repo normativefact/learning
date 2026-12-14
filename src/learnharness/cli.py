@@ -29,7 +29,7 @@ def _cmd_init(a) -> int:
 
     for rel, what in init_vault(Path(a.path), a.course, a.grader or ["codex"], a.force):
         print(f"{what:8} {rel}")
-    print("\nNext: open the folder in Obsidian, then run `claude` (or codex) inside it and type /learn.")
+    print("\nNext: open the folder in Obsidian, then run `claude`, `codex` or `opencode` inside it and type /learn.")
     return 0
 
 

@@ -12,6 +12,7 @@ from learnharness.engine.service import TutorService
 from learnharness.grading.runners import Runner, make_runner
 from learnharness.store.config import load_config
 from learnharness.store.courses import load_course
+from learnharness.store.kb import find_kb_map
 from learnharness.store.paths import StatePaths
 from learnharness.store.repo import StateRepo
 
@@ -23,6 +24,7 @@ def build_service(vault: Path, runners: list[Runner] | None = None, writer: Runn
                   checker: Runner | None = None) -> TutorService:
     config = load_config(vault)
     course = load_course(config.course, config.vault)
+    kb_map = find_kb_map(config.course, config.vault)
     paths = StatePaths(config.state_dir)
     repo = StateRepo(paths)
     def build(name: str, timeout: float = 300.0) -> Runner:
@@ -38,4 +40,5 @@ def build_service(vault: Path, runners: list[Runner] | None = None, writer: Runn
         config=config, course=course, repo=repo, runners=runners,
         writer=writer if writer is not None else (build(config.writer, WRITER_TIMEOUT_S) if oneshot else None),
         checker=checker if checker is not None else (build(config.checker_writer, WRITER_TIMEOUT_S) if oneshot else None),
+        kb_map=kb_map,
     )

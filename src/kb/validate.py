@@ -10,16 +10,28 @@ cf. model.py for the data, docs/KNOWLEDGE_DB.md for the rules in prose.
 from __future__ import annotations
 
 from kb.model import Concept, KnowledgeMap, Tier
+from kb.probes import probe_problems
+from kb.provenance import gamma, provenance_problems
+from kb.report import warnings_for_map
+from kb.schema import concept_schema_problems, map_problems, notation_problems
 from kb.semantics import descending, failing_block, value_key
 
+__all__ = ["gamma", "validate_map"]
 
-def validate_map(m: KnowledgeMap) -> list[str]:
-    """Return a list of problems; empty means well-formed."""
+
+def validate_map(m: KnowledgeMap, strict: bool = False) -> list[str]:
+    """Return a list of problems; empty means well-formed. `strict` adds warnings."""
     problems: list[str] = []
+    problems += map_problems(m)
     problems += _graph_problems(m)
-    problems += _notation_problems(m)
+    problems += notation_problems(m)
     for c in m.concepts.values():
+        problems += concept_schema_problems(c)
         problems += _concept_problems(c)
+        problems += probe_problems(c)
+        problems += provenance_problems(m, c)
+    if strict:
+        problems += warnings_for_map(m)
     return problems
 
 
@@ -46,21 +58,6 @@ def _graph_problems(m: KnowledgeMap) -> list[str]:
 
         for cid in edges:
             visit(cid, [])
-    return problems
-
-
-def _notation_problems(m: KnowledgeMap) -> list[str]:
-    problems: list[str] = []
-    seen: dict[str, tuple[str, str]] = {}
-    for c in m.concepts.values():
-        for n in c.notation:
-            if n.symbol in seen and seen[n.symbol][1] != n.meaning:
-                other = seen[n.symbol][0]
-                problems.append(
-                    f"notation {n.symbol!r} means {n.meaning!r} in {c.id} "
-                    f"but {seen[n.symbol][1]!r} in {other}"
-                )
-            seen.setdefault(n.symbol, (c.id, n.meaning))
     return problems
 
 

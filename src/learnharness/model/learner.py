@@ -41,6 +41,7 @@ class TopicRecord:
     attempts: int = 0
     graded_attempts: int = 0
     last_seen: str | None = None
+    tier: int = 0             # kb resolution tier index; 0 for non-kb courses
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -53,6 +54,7 @@ class TopicRecord:
         d = dict(d)
         d["stage"] = Stage(d.get("stage", "new"))
         d["mode"] = Mode(d.get("mode", "beginner"))
+        d.setdefault("tier", 0)
         return cls(**d)
 
 

@@ -1,6 +1,6 @@
 # learnharness
 
-A tutoring engine for learning math and statistics with the CLI agents you already pay for (Claude Code, Codex, Antigravity). No API keys or per-token costs.
+A tutoring engine for learning math and statistics with the CLI agents you already pay for (Claude Code, Codex, Antigravity, OpenCode). No API keys or per-token costs.
 
 The engine is a local MCP server. It decides what you learn next and how (worked examples, productive failure, fading, analysis questions), stores answer keys out of your sight, and has a *different* model grade your answers. In one-shot mode (the default) the engine has a separate writer model produce each activity, so the CLI agent never sees an answer key; it only tells you where the note is. You read and answer in Obsidian.
 
@@ -32,7 +32,7 @@ Pick a grader from a different model family than the CLI you tutor in (for examp
 
 | Command | Does |
 | --- | --- |
-| `learn init-vault PATH` | Writes AGENTS.md, CLAUDE.md, MCP configs for Claude Code, Codex and Antigravity, and `learn.toml` |
+| `learn init-vault PATH` | Writes AGENTS.md, CLAUDE.md, MCP configs for Claude Code, Codex, Antigravity and OpenCode, commands, and `learn.toml` |
 | `learn serve --vault PATH` | Runs the MCP server (the CLIs start this for you) |
 | `learn status --vault PATH` | Prints progress per topic |
 | `learn courses` | Lists courses |

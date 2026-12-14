@@ -22,6 +22,8 @@ from learnharness.model.grades import Attempt
 from learnharness.notes.parse import extract_answer, extract_final_answer
 from learnharness.notes.render import grade_block, insert_after_answer, message_block, reveal_block
 from learnharness.pedagogy.progression import advance
+from learnharness.pedagogy.tiers import advance_tier
+from learnharness.store.kb import check_view_for, find_kb_map, tier_advance_info
 from learnharness.store.notes_io import read_note, write_note
 
 if TYPE_CHECKING:
@@ -68,6 +70,19 @@ def submit_current(svc: "TutorService") -> dict:
     topic = svc.course.topic(item.topic_id)
     learner = svc.repo.load_learner(svc.course.id)
     record = advance(learner.record(topic.id), topic, item.kind, grade.score if grade else None, s.hints_given, now)
+    if grade is not None and item.probe_id:
+        kb_map = getattr(svc, "kb_map", None) or find_kb_map(svc.course.id, svc.config.vault)
+        info = tier_advance_info(kb_map, topic.id, record.tier)
+        if info is not None:
+            bridge_property, max_tier = info
+            probe = check_view_for(kb_map, topic.id, item.probe_id)
+            advance_tier(
+                record,
+                bridge_property=bridge_property,
+                probe_properties=probe.properties if probe is not None else (),
+                score=grade.score,
+                max_tier=max_tier,
+            )
     svc.repo.save_learner(learner)
     svc.repo.append_attempt(Attempt(item.id, item.topic_id, item.kind.value, answer, now, s.hints_given, grade))
 
@@ -86,6 +101,7 @@ def submit_current(svc: "TutorService") -> dict:
         "topic_stage": record.stage.value,
         "mode": record.mode.value,
         "mastery": round(record.mastery, 2),
+        "topic_tier": record.tier,
         "next_step": f"Feedback is in {item.note_path}. Tell the learner in one line, then call tutor_next.",
     }
     if grade:

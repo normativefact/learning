@@ -1,0 +1,20 @@
+# learnharness settings. cf. src/learnharness/store/config.py in the engine repo.
+course = "conditional-probability-slice"
+# Graders are tried in order. Pick a different model family from the CLI you tutor in.
+graders = ["codex"]
+diagnose_new_topics = true
+
+[generation]
+# "oneshot": the engine has a writer model produce each activity, so the session agent never sees answers.
+# "session": the session agent writes them (v0 behaviour).
+mode = "oneshot"
+# Use a different model family from the graders. claude and claude-haiku count as one family.
+writer = "claude"
+checker_writer = "claude-haiku"
+
+[discovery]
+runner = "claude"   # used by `learn discover`; needs web search
+
+# Override a grader command if your CLI needs other flags, for example:
+# [runners.agy]
+# command = ["agy-bridge", "{prompt}"]

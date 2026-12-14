@@ -1,6 +1,7 @@
 """Read a map from YAML into the pure dataclasses in model.py.
 
-cf. samples/conditional-probability.yaml for the file shape.
+cf. samples/conditional-probability.yaml for the file shape,
+load_v0.py for tolerant parsing of schema v0 substructures.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ from pathlib import Path
 
 import yaml
 
+from kb.load_v0 import parse_claim, parse_probe, parse_question_type, parse_source
 from kb.model import Bridge, Concept, KnowledgeMap, Notation, Property, Tier
 
 
@@ -17,13 +19,27 @@ def load_map(path: str | Path) -> KnowledgeMap:
 
 
 def parse_map(data: dict) -> KnowledgeMap:
+    if not isinstance(data, dict):
+        raise ValueError("map must be a mapping")
     concepts: dict[str, Concept] = {}
     for raw in data.get("concepts", []) or []:
         concept = _concept(raw)
         if concept.id in concepts:
             raise ValueError(f"duplicate concept id {concept.id!r}")
         concepts[concept.id] = concept
-    return KnowledgeMap(id=str(data["id"]), title=str(data["title"]), concepts=concepts)
+    raw_sources = data.get("sources") or []
+    if not isinstance(raw_sources, (list, tuple)):
+        raw_sources = [raw_sources]
+    declared = "schema_version" in data
+    version = data.get("schema_version", 0)
+    return KnowledgeMap(
+        id=str(data["id"]),
+        title=str(data["title"]),
+        concepts=concepts,
+        schema_version=version,
+        sources=tuple(parse_source(s) for s in raw_sources),
+        schema_version_declared=declared,
+    )
 
 
 def _concept(raw: dict) -> Concept:
@@ -33,22 +49,34 @@ def _concept(raw: dict) -> Concept:
         kind=str(raw["kind"]),
         prereqs=tuple(raw.get("prereqs", []) or []),
         summary=(raw.get("summary") or "").strip(),
-        sources=tuple(raw.get("sources", []) or []),
+        sources=tuple(str(s) for s in raw.get("sources", []) or []),
         notation=tuple(
-            Notation(symbol=str(n["symbol"]), meaning=str(n["meaning"]))
+            Notation(
+                symbol=str(n.get("symbol", "")),
+                meaning=str(n.get("meaning", "")),
+                type=n.get("type"),
+            )
             for n in raw.get("notation", []) or []
         ),
         cases={str(k): str(v) for k, v in (raw.get("cases") or {}).items()},
         properties=tuple(
             Property(
-                id=str(p["id"]),
+                id=str(p.get("id", "")),
                 question=str(p.get("question", "")),
                 values={str(k): v for k, v in (p.get("values") or {}).items()},
+                unit=p.get("unit"),
+                answer_kind=p.get("answer_kind"),
             )
             for p in raw.get("properties", []) or []
         ),
         tiers=tuple(_tier(t) for t in raw.get("tiers", []) or []),
         unfolds_into=tuple(raw.get("unfolds_into", []) or []),
+        question_types=tuple(
+            parse_question_type(q) for q in raw.get("question_types", []) or []
+        ),
+        provenance=tuple(
+            parse_claim(claim) for claim in raw.get("provenance", []) or []
+        ),
     )
 
 
@@ -65,5 +93,5 @@ def _tier(raw: dict) -> Tier:
         preserves=tuple(str(p) for p in raw.get("preserves", []) or []),
         omits=tuple(str(p) for p in raw.get("omits", []) or []),
         bridge=bridge,
-        probes=tuple(str(p) for p in raw.get("probes", []) or []),
+        probes=tuple(parse_probe(p) for p in raw.get("probes", []) or []),
     )

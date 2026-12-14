@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from learnharness.engine.generate import GenerationError, generate_item
 from learnharness.model.activities import ActivitySpec
+from learnharness.store.kb import writer_view_for
 
 if TYPE_CHECKING:
     from learnharness.engine.service import TutorService
@@ -21,12 +22,16 @@ def generate_and_register(svc: "TutorService", spec: ActivitySpec, topic) -> dic
     """Raise GenerationError if the writer fails twice; the caller then falls back to session mode."""
     bank = svc.repo.unused_bank(svc.course.id, topic.id)
     prereqs = [svc.course.topic(p).title for p in topic.prereqs]
-    g = generate_item(svc.writer, svc.checker, spec, topic, prereqs, bank)
+    tier = svc.repo.load_learner(svc.course.id).record(topic.id).tier
+    tier_view = writer_view_for(svc.kb_map, topic.id, tier)
+    g = generate_item(svc.writer, svc.checker, spec, topic, prereqs, bank, tier_view=tier_view)
     s = svc.load_session()
     item = svc.store_item(
         spec, s, g.content_md, g.reference_solution, g.rubric, g.check, g.hints,
-        tags={"question_type": g.question_type, "solo_level": g.solo_level, "transfer": g.transfer},
-        key_extra={"rubric_tier": g.rubric_tier, "sources": g.sources, "generation_log": g.log},
+        tags={"question_type": g.question_type, "solo_level": g.solo_level, "transfer": g.transfer,
+              "probe_id": g.probe_id},
+        key_extra={"rubric_tier": g.rubric_tier, "sources": g.sources, "generation_log": g.log,
+                   "probe_id": g.probe_id},
     )
     if g.bank_id:
         svc.repo.mark_bank_used(svc.course.id, g.bank_id)

@@ -1,6 +1,6 @@
 # Learning vault
 
-Open this folder in Obsidian to read activities and write answers. Run a CLI agent (Claude Code, Codex or Antigravity) in this folder to drive the sessions.
+Open this folder in Obsidian to read activities and write answers. Run a CLI agent (Claude Code, Codex, Antigravity or OpenCode) in this folder to drive the sessions.
 
 - `/learn` (or "next"): get the next activity. It appears in `sessions/<today>.md`.
 - Write your answer between the markers under **Your answer**. If a question has a single result, end with a line `Final answer: ...`.

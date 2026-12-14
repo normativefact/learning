@@ -33,8 +33,8 @@ Lower layers never import higher ones (enforced by `tests/test_layering.py`).
 **model/**: pure data
 - `topics.py`: Topic (with QuestionType), KnowledgeType (fact/concept/procedure), Course with prerequisite validation
 - `sources.py`: Source (URL + verbatim excerpt), BankEntry (a found question with its mark scheme), rubric tiers
-- `learner.py`: TopicRecord (stage, mode, mastery, fade level), LearnerModel, Stage, Mode
-- `activities.py`: ActivityKind, ActivitySpec, Item (with scheduler tags), AnswerKey (rubric tier, sources), CheckSpec (incl. `script`), UNGRADED_KINDS
+- `learner.py`: TopicRecord (stage, mode, mastery, fade level, kb tier), LearnerModel, Stage, Mode
+- `activities.py`: ActivityKind, ActivitySpec, Item (with scheduler tags and probe id), AnswerKey (rubric tier, sources, probe id), CheckSpec (incl. `script`), UNGRADED_KINDS
 - `grades.py`: MechanicalResult, Grade, Attempt
 
 **pedagogy/**: pure decisions
@@ -43,7 +43,8 @@ Lower layers never import higher ones (enforced by `tests/test_layering.py`).
 - `policy.py`: record → next (ActivityKind, fade level)
 - `sequencing.py`: next topic (prerequisites, continue in-progress topics first)
 - `fading.py`: adaptive fade level
-- `briefs.py` + `briefs/*.md`: the instructions sent to the content writer, one template per activity kind; `_contract_oneshot.md` (JSON reply, question bank) and `_check_script.md` (checker writer)
+- `tiers.py`: pilot tier-advance rule after a bridge-targeted passing grade
+- `briefs.py` + `briefs/*.md`: the instructions sent to the content writer, one template per activity kind; `_contract_oneshot.md` (JSON reply, question bank) and `_check_script.md` (checker writer); tier view appended for kb courses
 
 **checking/**: code-based answer checks
 - `dispatch.py`: entry point, picks the checker from a CheckSpec
@@ -76,7 +77,8 @@ Lower layers never import higher ones (enforced by `tests/test_layering.py`).
 - `config.py`: the vault's `learn.toml`
 - `paths.py`: state directory outside the vault
 - `repo.py`: StateRepo for learner, session, items, keys, attempts, disputes, source bank (and which entries are used)
-- `courses.py`: course YAML loading (vault `courses/` overrides packaged)
+- `courses.py`: course loading (vault `knowledge/`, then vault `courses/`, then packaged)
+- `kb.py`: the only harness module importing `kb`; map lookup, Course projection, writer/check/tier views
 - `jsonio.py`: atomic JSON and JSONL
 - `notes_io.py`: note file I/O
 
@@ -117,13 +119,20 @@ Lower layers never import higher ones (enforced by `tests/test_layering.py`).
 ## kb/ (separate package: the knowledge database)
 
 Not part of the harness: `kb` never imports `learnharness`. See `docs/KNOWLEDGE_DB.md`.
-- `model.py`: KnowledgeMap, Concept, Tier, Bridge, Property, Notation (pure data)
+- `model.py`: KnowledgeMap, Concept, Tier, Bridge, Property, Notation, Source, QuestionType, Probe, Verifier, Claim (pure data)
 - `load.py`: YAML map to model
+- `load_v0.py`: tolerant parsing of schema v0 sources, question types, probes/verifiers, claims
+- `schema.py`: schema_version, kebab ids, kind enum, sources registry, notation type/agreement, question_types
+- `probes.py`: probe references, verifier shape per kind, sympy parse, case-pinned agreement
+- `provenance.py`: claim path/source/alignment/quote/interval checks and `gamma(concept)`
+- `report.py`: warnings and report text (per-concept gamma, map counts)
+- `view.py`: tier-aware read views (`ConceptView`, `TierView`, `BridgeView`, `ProbeView`, `writer_view`, `check_view`)
 - `semantics.py`: `descending`, `failing_block` on the finite case model
-- `validate.py`: graph, notation, partition, refinement, descent and witness checks
-- `project.py`: map to the learnharness course YAML (the seam)
-- `cli.py`: `kb validate | project`
-- `samples/conditional-probability.yaml`: prototype two-concept slice
+- `validate.py`: orchestrates graph, schema, partition, refinement, descent, witness, probe and provenance checks
+- `project.py`: map to the learnharness course YAML (the seam; includes question_types and resolved source citations)
+- `cli.py`: `kb validate [--strict] [--report] | report | project`
+- `samples/conditional-probability.yaml`: prototype two-concept slice (legacy-valid)
+- `samples/conditional-probability-v0.yaml`: schema v0 feature showcase (strict-clean)
 
 ## Not built yet
 

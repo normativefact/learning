@@ -90,6 +90,7 @@ class Item:
     question_type: str = ""     # id of one of the topic's question types
     solo_level: int = 0         # 1 unistructural, 2 multistructural, 3 relational, 4 extended abstract; 0 = untagged
     transfer: str = "none"      # "none" | "near" | "far"
+    probe_id: str | None = None  # kb probe seed this item came from, if any
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -112,6 +113,7 @@ class AnswerKey:
     rubric_tier: int = TIER_MODEL  # 1 published mark scheme, 2 grounded in a found solution, 3 model-written
     sources: list[Source] = field(default_factory=list)
     generation_log: list[str] = field(default_factory=list)  # e.g. "check script rejected; fell back to none"
+    probe_id: str | None = None  # kb probe seed (cf. Item.probe_id)
 
     def to_dict(self) -> dict:
         d = asdict(self)

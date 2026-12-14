@@ -42,6 +42,7 @@ class Generated:
     sources: list[Source]
     bank_id: str | None
     log: list[str] = field(default_factory=list)
+    probe_id: str | None = None
 
 
 def _str(d: dict, key: str) -> str:
@@ -70,10 +71,14 @@ def _parse(reply: str, spec: ActivitySpec, topic: Topic, bank: list[BankEntry]) 
         raise ValueError("hints must be a list of strings")
     if not hints:
         raise ValueError("hints must have 1 to 3 entries")
+    probe_id = d.get("probe_id")
+    if probe_id is not None and not isinstance(probe_id, str):
+        raise ValueError("probe_id must be a string or null")
     return d
 
 
-def _fields(d: dict, topic: Topic, bank: list[BankEntry], checker: Runner | None, log: list[str]) -> Generated:
+def _fields(d: dict, topic: Topic, bank: list[BankEntry], checker: Runner | None, log: list[str],
+            tier_view: dict | None = None) -> Generated:
     check = build_check(checker, _str(d, "check_type") or "none", _str(d, "final_answer"), d.get("tolerance"),
                         _str(d, "check_description"), [str(w) for w in d.get("wrong_answers") or []][:4], log)
     entry = next((e for e in bank if e.id == _str(d, "bank_id")), None)
@@ -95,21 +100,30 @@ def _fields(d: dict, topic: Topic, bank: list[BankEntry], checker: Runner | None
     except (TypeError, ValueError):
         solo = 0
     transfer = _str(d, "transfer")
+    probe_id = _str(d, "probe_id").strip() or None
+    if probe_id is not None:
+        probes = ((tier_view or {}).get("tier") or {}).get("probes") or []
+        allowed = {p.get("id") for p in probes if isinstance(p, dict) and p.get("id")}
+        if tier_view is None or probe_id not in allowed:
+            log.append(f"probe_id {probe_id!r} is not one of this tier's probes; cleared")
+            probe_id = None
     return Generated(
         _str(d, "content_md"), _str(d, "reference_solution"), _str(d, "rubric"), check,
         [str(h) for h in d.get("hints") or []][:3], qt, solo if 1 <= solo <= 4 else 0,
         transfer if transfer in ("none", "near", "far") else "none", tier, sources, entry.id if entry else None, log,
+        probe_id,
     )
 
 
 def generate_item(
     writer: Runner, checker: Runner | None, spec: ActivitySpec, topic: Topic, prereq_titles: list[str],
-    bank: list[BankEntry],
+    bank: list[BankEntry], tier_view: dict | None = None,
 ) -> Generated:
     from learnharness.model.activities import ActivityKind
 
     offered = bank[:MAX_BANK_OFFERED]
-    prompt = render_writer_prompt(ActivityKind(spec.kind), topic, spec.fade_level, prereq_titles, spec.context, offered)
+    prompt = render_writer_prompt(ActivityKind(spec.kind), topic, spec.fade_level, prereq_titles, spec.context,
+                                  offered, tier_view=tier_view)
     problem = ""
     for attempt in (1, 2):
         ask = prompt if not problem else (
@@ -121,5 +135,5 @@ def generate_item(
             problem = str(exc)
             continue
         log = [f"written by {writer.name}" + (" after one retry" if attempt == 2 else "")]
-        return _fields(d, topic, offered, checker, log)
+        return _fields(d, topic, offered, checker, log, tier_view)
     raise GenerationError(f"The writer ({writer.name}) failed twice: {problem}")
