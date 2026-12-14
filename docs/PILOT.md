@@ -46,8 +46,8 @@ arguing about the design. It should answer:
   targets the tier's bridge property is graded at or above the existing pass
   threshold, the record's tier advances by one; otherwise it stays. No
   scheduler or mastery-model redesign.
-- A fresh pilot vault (`pilot/vault`, created with `learn init-vault`) so the
-  real `LearningVault` and its Obsidian notes stay out of git.
+- The live pilot vault is `LearningVault/` (the user's real Obsidian vault,
+  excluded from git); `pilot/vault` is the reproducible template copy.
 - One real study session run by the user through the normal `/learn` loop, and
   one map revision made offline from a logged stall.
 - A short report: `docs/PILOT_REPORT.md`.
