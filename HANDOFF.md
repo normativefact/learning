@@ -1,6 +1,6 @@
 # Handoff note for LLMs
 
-Last updated: 2026-12-15 21:05
+Last updated: 2026-12-15 21:10
 
 This is the live state of the project. Update this file as the conversation and
 the vault state change.
@@ -14,7 +14,10 @@ Python tutoring engine.
 - The study agent's instructions are `LearningVault/AGENTS.md`.
 - The OpenCode commands are `.opencode/commands/learn.md` and `grade.md`.
 - The subagents are `.opencode/agents/study-scout.md`, `study-planner.md`,
-  `study-writer.md`, and `study-grader.md`.
+  `study-writer.md`, and `study-grader.md`. All four are pinned to
+  `opencode-go/deepseek-v4.1-flash#max` in their frontmatter to minimize bad
+  evidence analysis / grading / writing; the main session agent still uses the
+  learner's selected model and variant.
 - There is no MCP server, no Python engine, and no fixed course state machine
   for this loop. The agent owns goal clarification, coarse planning, teaching,
   grading, and revision; only small checks are tool-like.
