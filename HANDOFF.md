@@ -1,6 +1,6 @@
 # Handoff note for LLMs
 
-Last updated: 2026-12-15 21:10
+Last updated: 2026-12-15 23:35
 
 This is the live state of the project. Update this file as the conversation and
 the vault state change.
@@ -41,10 +41,20 @@ Python tutoring engine.
   - `keys/diag-001.md` (hidden diagnostic key)
   - `sessions/2026-12-15-roofline-quant-diagnostic.md`
   - its source files remain in `LearningVault/sources/cs249r_book/vol1/`.
-- At the time of this note, active meta-ethics state has `goal.md` and
-  `source.md` but no `overview.md`, `plan.md`, `map.yaml`, `progress.md`, or
-  active session note yet. The next `/learn` should create the coarse overview
-  and stop for confirmation, per the gate below.
+- Active meta-ethics state now (21:06–23:26): overview confirmed; T1
+  orientation + check `check-t1-001` completed with score 1.00; T2 orientation
+  + check `q-6b2e9f41` are in `sessions/2026-12-15-metaethics.md` (T2 check
+  awaiting learner answer); T3 orientation `orientation-t3-001` + check
+  `q-8f3d2a7c` are prefetched and ready in `study/queue/` (hidden from the
+  session note), with T3 key in `study/keys/`. T1/T2 keys remain in
+  `study/keys/`; do not read them as main agent.
+- Workflow update now in effect: **chat is the interface; files are memory.**
+  `/learn` must present the goal reminder, overview, orientation, check, and
+  feedback directly in chat and not require the learner to open a file. Opening a
+  territory generates orientation + first check together (no "tell me when
+  you're ready" wait). After presenting a step, background prefetch the next
+  territory into `study/queue/`; on `/learn`/`/grade`, promote ready queued items
+  only when next needed.
 
 ## How the prototype works
 
@@ -103,6 +113,11 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
   source map `study/source.md` and inspects only local files listed there;
   otherwise it reports a missing source rather than treating model memory as a
   source. This is the only generalization made for the meta-ethics test.
+- Prefetch/shutdown persistence: `study/queue/` + `study/queue/README.md`.
+  Queue files have frontmatter `id/kind/territory/status/created_at/sources`;
+  writer writes `.tmp-<id>` then renames; `/learn` and `/grade` ignore stale temp
+  files, skip items already in a session note, and promote ready items once.
+  T3 is currently queued as the working test of this mechanism.
 - The vault is shared across turns/agents. Before moving or rewriting vault
   files, list recent timestamps and preserve concurrent work; do not assume
   `study/` only contains files you created.
@@ -123,8 +138,9 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
 
 ## Next steps
 
-1. For the active meta-ethics test: run `/learn` from `LearningVault/` and let
-   it create `study/overview.md`, `plan.md`, `map.yaml`, and an orientation
-   session note. Review the coarse output before confirming it.
+1. For the active meta-ethics test: learner answers the T2 check
+   `q-6b2e9f41` in `sessions/2026-12-15-metaethics.md` or in chat, then
+   `/grade`. On passing T2, the agent should promote queued T3 orientation +
+   check from `study/queue/` into the session note/chat, then prefetch T4.
 2. Keep this handoff note updated as goals, workflow files, source files, or
    repo state change.
