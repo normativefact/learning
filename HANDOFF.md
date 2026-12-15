@@ -1,6 +1,6 @@
 # Handoff note for LLMs
 
-Last updated: 2026-12-15 23:35
+Last updated: 2026-12-16 02:55
 
 This is the live state of the project. Update this file as the conversation and
 the vault state change.
@@ -118,6 +118,15 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
   writer writes `.tmp-<id>` then renames; `/learn` and `/grade` ignore stale temp
   files, skip items already in a session note, and promote ready items once.
   T3 is currently queued as the working test of this mechanism.
+- Answer scaffolds: every `check`/`code` answer section must include prefilled
+  labelled blanks after the answer marker (`1:`, `2:`, `A1:`, `B(a):`, etc.)
+  matching the question labels. T2 check and queued T3 check now have them.
+- Attachments: `LearningVault/assets/` is the Obsidian attachment folder;
+  `.gitignore` ignores `assets/`, `pdfs/`, `.trash/` so binary media does not
+  bloat the vault git repo. Obsidian can still render them via `![[assets/...]]`.
+- Low-burner backlog: `study-linker` subagent exists (read-only proposals) to
+  propose wikilinks between SEP entries/notes; not yet run. Keep this behind the
+  active study flow.
 - The vault is shared across turns/agents. Before moving or rewriting vault
   files, list recent timestamps and preserve concurrent work; do not assume
   `study/` only contains files you created.
