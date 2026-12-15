@@ -1,8 +1,11 @@
 # Instructions for agents working on this repository
 
-This file is for agents changing the code in this repo. The instructions for the
-*tutoring* agent that runs inside a learner's vault live in
-`src/learnharness/resources/vault_template/AGENTS.md`, not here.
+This file is for agents changing the code in this repo. **For the current
+project state — the live agent-owned study prototype in `LearningVault/`, the
+retired Pilot 0 harness, and active goals — read `HANDOFF.md` first.** The
+instructions for the *tutoring* agent that runs inside the learner's vault live
+in `LearningVault/AGENTS.md` for the prototype (the old vault template is
+`src/learnharness/resources/vault_template/AGENTS.md`).
 
 ## What this repository is
 
