@@ -131,7 +131,13 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
   `LearningVault/study/tools/tidy_note.py` on the current session note; it turns
   every prior `##` section into a collapsed Obsidian callout
   (`> [!note]- ...`) and leaves the newest section open, preserving content.
-  Defaults to the newest `sessions/*.md`; idempotent.
+  Defaults to the newest `sessions/*.md`; idempotent. It is now the automatic
+  default after every session-note write/append/promotion/grade.
+- Status colors/priority: 🟢 `[!success]` pass/correct (≥0.90), 🟠
+  `[!warning]` need review/partial (0.50–0.89), 🔴 `[!danger]` fail/not
+  demonstrated/empty (<0.50). Same emoji/status in chat, note, and progress;
+  unresolved red > unresolved orange > pending > new material. Grader returns
+  `status: green|orange|red`; commands require colored callouts and priority.
 - The vault is shared across turns/agents. Before moving or rewriting vault
   files, list recent timestamps and preserve concurrent work; do not assume
   `study/` only contains files you created.
