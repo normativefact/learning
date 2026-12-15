@@ -41,13 +41,13 @@ Python tutoring engine.
   - `keys/diag-001.md` (hidden diagnostic key)
   - `sessions/2026-12-15-roofline-quant-diagnostic.md`
   - its source files remain in `LearningVault/sources/cs249r_book/vol1/`.
-- Active meta-ethics state now (21:06–23:26): overview confirmed; T1
-  orientation + check `check-t1-001` completed with score 1.00; T2 orientation
-  + check `q-6b2e9f41` are in `sessions/2026-12-15-metaethics.md` (T2 check
-  awaiting learner answer); T3 orientation `orientation-t3-001` + check
-  `q-8f3d2a7c` are prefetched and ready in `study/queue/` (hidden from the
-  session note), with T3 key in `study/keys/`. T1/T2 keys remain in
-  `study/keys/`; do not read them as main agent.
+- Active meta-ethics state (as of 2026-12-16 03:03): overview confirmed; T1
+  check `check-t1-001` scored 1.00; T2 check `q-6b2e9f41` scored 1.00; T3
+  orientation `orientation-t3-001` + check `q-8f3d2a7c` are in
+  `sessions/2026-12-15-metaethics.md` (T3 check awaiting learner answer); T4
+  orientation `orientation-t4-001` + check `q-4e8b2a6f` are prefetched and
+  ready in `study/queue/`, hidden with key in `study/keys/`. Do not read keys
+  as main agent.
 - Workflow update now in effect: **chat is the interface; files are memory.**
   `/learn` must present the goal reminder, overview, orientation, check, and
   feedback directly in chat and not require the learner to open a file. Opening a
@@ -127,6 +127,11 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
 - Low-burner backlog: `study-linker` subagent exists (read-only proposals) to
   propose wikilinks between SEP entries/notes; not yet run. Keep this behind the
   active study flow.
+- Tidy-up: `/tidy` command (or saying "tidy up") runs
+  `LearningVault/study/tools/tidy_note.py` on the current session note; it turns
+  every prior `##` section into a collapsed Obsidian callout
+  (`> [!note]- ...`) and leaves the newest section open, preserving content.
+  Defaults to the newest `sessions/*.md`; idempotent.
 - The vault is shared across turns/agents. Before moving or rewriting vault
   files, list recent timestamps and preserve concurrent work; do not assume
   `study/` only contains files you created.
@@ -147,9 +152,12 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
 
 ## Next steps
 
-1. For the active meta-ethics test: learner answers the T2 check
-   `q-6b2e9f41` in `sessions/2026-12-15-metaethics.md` or in chat, then
-   `/grade`. On passing T2, the agent should promote queued T3 orientation +
-   check from `study/queue/` into the session note/chat, then prefetch T4.
-2. Keep this handoff note updated as goals, workflow files, source files, or
+1. For the active meta-ethics test: learner answers the T3 check
+   `q-8f3d2a7c` (prefilled blanks 1–5, Crosscut item, Why) in
+   `sessions/2026-12-15-metaethics.md` or in chat, then `/grade`. On passing T3,
+   promote queued T4 orientation + check `q-4e8b2a6f` from `study/queue/` into
+   the session note/chat.
+2. Optional: say "tidy up" or `/tidy` to collapse all prior session-note
+   sections into Obsidian callouts and leave only the newest section open.
+3. Keep this handoff note updated as goals, workflow files, source files, or
    repo state change.
