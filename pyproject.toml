@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
+db = ["psycopg[binary]>=3.2"]
 
 [project.scripts]
 learn = "learnharness.cli:main"
