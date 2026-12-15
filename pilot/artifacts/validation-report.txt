@@ -1,6 +1,0 @@
-pilot/vault/knowledge/conditional-probability-slice.yaml:
-report: conditional-probability-slice (schema_version 0, 2 concepts, 5 tiers, 1 sources, 10 probes)
-  conditional-probability: gamma=0.619 (13/21 grounded, 8 inferred)
-  independence: gamma=0.625 (10/16 grounded, 6 inferred)
-warnings: none
-ok: conditional-probability-slice (2 concepts, 5 tiers)
