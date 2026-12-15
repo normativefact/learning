@@ -138,6 +138,9 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
   demonstrated/empty (<0.50). Same emoji/status in chat, note, and progress;
   unresolved red > unresolved orange > pending > new material. Grader returns
   `status: green|orange|red`; commands require colored callouts and priority.
+- Chat style: minimal and conversational — no recap/summary of what the learner
+  has done, no session status wrap-up after `/learn` or `/grade`; give short
+  feedback and continue directly to the next step.
 - The vault is shared across turns/agents. Before moving or rewriting vault
   files, list recent timestamps and preserve concurrent work; do not assume
   `study/` only contains files you created.
