@@ -12,7 +12,6 @@ ALLOWED = {
     "grading": {"model", "grading"},
     "discovery": {"model", "grading", "discovery"},
     "store": {"model", "store"},
-    "proto": {"model", "pedagogy", "notes", "discovery", "store", "proto"},  # entry-point layer, like cli
 }
 
 

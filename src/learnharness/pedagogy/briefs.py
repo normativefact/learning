@@ -81,7 +81,7 @@ def render_brief(
     extra: dict | None = None,
     tier_view: dict | None = None,
 ) -> str:
-    """contract=None renders the brief alone (cf. proto/writer.py, which adds its own wrapper)."""
+    """contract=None renders the brief alone without the JSON contract."""
     values = _values(topic, fade_level, prereq_titles, context)
     values.update(extra or {})
     body = _template(kind.value).format_map(values).rstrip()
@@ -104,9 +104,6 @@ def _bank_block(entries: list[BankEntry]) -> str:
         out.append(f"### id: {e.id}  (tier {e.tier}, from {src.title or src.url})\n"
                    f"Question:\n{e.question}\n\nMark scheme / solution:\n{e.answer_material}")
     return "\n\n".join(out)
-
-
-bank_block = _bank_block  # public name for proto/writer.py
 
 
 def render_writer_prompt(

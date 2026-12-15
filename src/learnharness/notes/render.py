@@ -45,9 +45,6 @@ def _callout(kind: str, title: str, body: str, folded: bool = False) -> str:
     return "\n".join(lines) + "\n"
 
 
-callout = _callout  # public name for proto/log.py
-
-
 def grade_block(grade: Grade) -> str:
     parts = [grade.feedback.strip()]
     if grade.first_error:

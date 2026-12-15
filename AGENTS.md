@@ -68,7 +68,6 @@ notes        Obsidian note text in and out: imports model only
 grading      grader prompt, runners, parsing: imports model only
 discovery    web discovery: prompt, parse, fetch, verify: model and grading
 store        files on disk: imports model only
-proto        manual-prototype kit: entry-point layer
 engine       orchestration: the only layer that combines the others
 mcp_server   thin MCP wrapper over engine.service
 cli, vaultinit   command line and vault setup
