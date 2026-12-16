@@ -1,0 +1,9 @@
+id: meta-ethics
+domain: meta-ethics
+title: Meta-Ethics
+default_method: coarse-first
+anki_opt_in: false
+target_rungs: [0, 1, 2, 3, 4]
+verifier_preference:
+  - rubric
+notes: Conceptual/philosophical domain; non-atomic FSRS retention checks preferred over Anki flashcards.

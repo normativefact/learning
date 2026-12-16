@@ -1,0 +1,25 @@
+id: coarse-first
+version: 1
+summary: Baseline Layer 1 loop — coarse overview gate, prerequisite floor check, orientation, and rubric-graded checks.
+target_atomicity:
+  - non_atomic
+inputs:
+  - concept_graph
+  - prereq_floor
+  - due_reviews
+  - local_sources
+outputs:
+  - orientation_note
+  - check_item
+  - grade_event
+steps:
+  - name: due_check
+    description: Surface overdue non-atomic reviews before introducing new territories.
+  - name: floor_check
+    description: Verify prerequisite floors for the target concept and rung.
+  - name: orient
+    description: Present coarse gist/intuition grounded in local sources.
+  - name: assess
+    description: Issue a check with hidden key and record a graded study_event.
+defaults:
+  max_due_reviews: 3

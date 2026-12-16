@@ -5,6 +5,7 @@ description = "PostgreSQL knowledge graph, role-aware study CLI, and agent-owned
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "fsrs>=6.3.4",
     "psycopg[binary]>=3.2",
     "pypdf>=5",
     "pyyaml>=6",

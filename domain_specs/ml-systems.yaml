@@ -1,0 +1,11 @@
+id: ml-systems
+domain: ml-systems
+title: Machine Learning Systems
+default_method: coarse-first
+anki_opt_in: false
+target_rungs: [0, 1, 2, 3, 4]
+verifier_preference:
+  - rubric
+  - numeric
+  - code_test
+notes: Systems & quantitative domain; Anki opt-in can be enabled later for atomic formulas/definitions.

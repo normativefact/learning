@@ -295,6 +295,40 @@ def _cmd_event_list(conn: psycopg.Connection, args: argparse.Namespace) -> Any:
     ).fetchall()
 
 
+def _cmd_due_reviews(conn: psycopg.Connection, args: argparse.Namespace) -> Any:
+    return conn.execute(
+        """
+        SELECT
+            rs.concept_id,
+            c.title,
+            c.domain,
+            rs.rung,
+            rs.state,
+            rs.stability,
+            rs.difficulty,
+            rs.reps,
+            rs.lapses,
+            rs.due_at,
+            rs.last_review_at,
+            COALESCE((
+                SELECT COUNT(*)
+                FROM edges e
+                WHERE e.to_concept_id = rs.concept_id
+                  AND e.kind = 'requires'
+                  AND e.status <> 'retired'
+            ), 0) AS dependents_count
+        FROM review_state rs
+        JOIN concepts c ON c.id = rs.concept_id
+        WHERE c.status <> 'retired'
+          AND rs.due_at <= COALESCE(%(as_of)s::timestamptz, now())
+          AND (%(domain)s::text IS NULL OR c.domain = %(domain)s)
+        ORDER BY dependents_count DESC, rs.due_at ASC, rs.concept_id ASC, rs.rung ASC
+        LIMIT %(limit)s
+        """,
+        {"domain": args.domain, "as_of": args.as_of, "limit": args.limit},
+    ).fetchall()
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Role-aware study database CLI")
     parser.add_argument("--role", default=os.environ.get("STUDY_DB_ROLE", "agent"))
@@ -407,6 +441,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--event-type")
     p.add_argument("--limit", type=int, default=50)
     p.set_defaults(func=_cmd_event_list)
+
+    p = sub.add_parser("due-reviews")
+    p.add_argument("--domain")
+    p.add_argument("--limit", type=int, default=5)
+    p.add_argument("--as-of", help="ISO-8601 timestamp (default: now())")
+    p.set_defaults(func=_cmd_due_reviews)
 
     return parser
 
