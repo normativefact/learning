@@ -191,3 +191,89 @@ def test_role_study_grader(conn):
     fails(conn, "DELETE FROM evidence", psycopg.errors.InsufficientPrivilege)
     fails(conn, "UPDATE study_events SET score = 0.5", psycopg.errors.InsufficientPrivilege)
     fails(conn, "DELETE FROM study_events", psycopg.errors.InsufficientPrivilege)
+
+
+def item_sql(item_id, concept_id, status="active"):
+    return (
+        "INSERT INTO items (id, concept_id, rung, atomicity, kind, prompt_md, status) "
+        f"VALUES ('{item_id}', '{concept_id}', 0, 'atomic', 'check', 'p', '{status}')"
+    )
+
+
+def test_rls_blocks_forged_grades_and_actor_spoofing(conn):
+    conn.execute("INSERT INTO concepts (id, title) VALUES ('rls', 'Rls')")
+    conn.execute(item_sql("rls-i", "rls"))
+    conn.execute("SET LOCAL ROLE study_agent")
+    row = conn.execute("INSERT INTO study_events (event_type, item_id) VALUES ('attempt', 'rls-i') RETURNING actor")
+    assert row.fetchone()[0] == "study_agent"
+    denied = psycopg.errors.InsufficientPrivilege
+    fails(conn, "INSERT INTO study_events (event_type, item_id, verdict) VALUES ('grade', 'rls-i', 'correct')", denied)
+    fails(conn, "INSERT INTO study_events (event_type, actor) VALUES ('attempt', 'study_grader')", denied)
+    fails(conn, "INSERT INTO study_events (event_type, verdict) VALUES ('attempt', 'correct')", psycopg.errors.CheckViolation)
+    conn.execute("RESET ROLE")
+    conn.execute("SET LOCAL ROLE study_grader")
+    row = conn.execute("INSERT INTO study_events (event_type, item_id, verdict) VALUES ('grade', 'rls-i', 'correct') RETURNING actor")
+    assert row.fetchone()[0] == "study_grader"
+    fails(conn, "INSERT INTO study_events (event_type) VALUES ('attempt')", denied)
+    fails(conn, "INSERT INTO study_events (event_type, actor) VALUES ('grade', 'study_agent')", denied)
+
+
+def test_evidence_append_only_for_agent(conn):
+    conn.execute("INSERT INTO concepts (id, title) VALUES ('evd', 'Evd')")
+    conn.execute("SET LOCAL ROLE study_agent")
+    conn.execute("INSERT INTO evidence (target_type, target_id, source_kind, source_ref) VALUES ('concept', 'evd', 'model', 'm')")
+    assert conn.execute("SELECT source_kind FROM evidence WHERE target_id = 'evd'").fetchone()[0] == "model"
+    denied = psycopg.errors.InsufficientPrivilege
+    fails(conn, "UPDATE evidence SET source_kind = 'textbook', alignment = 'exact' WHERE target_id = 'evd'", denied)
+    fails(conn, "DELETE FROM evidence WHERE target_id = 'evd'", denied)
+
+
+def test_published_item_content_is_frozen(conn):
+    conn.execute("INSERT INTO concepts (id, title) VALUES ('frz', 'Frz')")
+    conn.execute("SET LOCAL ROLE study_writer")
+    conn.execute(item_sql("frz-i", "frz", status="draft"))
+    conn.execute("UPDATE items SET prompt_md = 'draft edit' WHERE id = 'frz-i'")
+    conn.execute("UPDATE items SET status = 'active' WHERE id = 'frz-i'")
+    frozen = psycopg.errors.CheckViolation
+    fails(conn, "UPDATE items SET prompt_md = 'sneaky edit' WHERE id = 'frz-i'", frozen)
+    fails(conn, "UPDATE items SET rung = 1 WHERE id = 'frz-i'", frozen)
+    fails(conn, "UPDATE items SET status = 'draft' WHERE id = 'frz-i'", frozen)
+    conn.execute("UPDATE items SET anki_synced_at = now() WHERE id = 'frz-i'")
+    conn.execute("UPDATE items SET status = 'superseded' WHERE id = 'frz-i'")
+    row = conn.execute("SELECT prompt_md, status FROM items WHERE id = 'frz-i'").fetchone()
+    assert row == ("draft edit", "superseded")
+
+
+def test_restrict_protects_items_and_telemetry(conn):
+    conn.execute("INSERT INTO concepts (id, title) VALUES ('del-items', 'D1'), ('del-events', 'D2'), ('del-free', 'D3')")
+    conn.execute(item_sql("del-i", "del-items"))
+    conn.execute("INSERT INTO study_events (event_type, concept_id) VALUES ('self_report', 'del-events')")
+    conn.execute("INSERT INTO study_events (event_type, item_id) VALUES ('attempt', 'del-i')")
+    restrict = psycopg.errors.RestrictViolation
+    fails(conn, "DELETE FROM concepts WHERE id = 'del-items'", restrict)
+    fails(conn, "DELETE FROM concepts WHERE id = 'del-events'", restrict)
+    fails(conn, "DELETE FROM items WHERE id = 'del-i'", restrict)
+    conn.execute("INSERT INTO concept_rungs (concept_id, rung, summary) VALUES ('del-free', 0, 's')")
+    conn.execute("DELETE FROM concepts WHERE id = 'del-free'")
+    assert conn.execute("SELECT count(*) FROM concept_rungs WHERE concept_id = 'del-free'").fetchone()[0] == 0
+
+
+def test_requires_edge_needs_to_rung(conn):
+    conn.execute("INSERT INTO concepts (id, title) VALUES ('req-a', 'A'), ('req-b', 'B')")
+    fails(
+        conn,
+        "INSERT INTO edges (from_concept_id, from_rung, to_concept_id, kind) VALUES ('req-a', 2, 'req-b', 'requires')",
+        psycopg.errors.CheckViolation,
+    )
+    conn.execute("INSERT INTO edges (from_concept_id, to_concept_id, to_rung, kind) VALUES ('req-a', 'req-b', 1, 'requires')")
+    conn.execute("INSERT INTO edges (from_concept_id, to_concept_id, kind) VALUES ('req-a', 'req-b', 'related')")
+
+
+def test_idempotency_key_dedupes_backfills(conn):
+    insert = "INSERT INTO study_events (event_type, idempotency_key) VALUES ('attempt', %s)"
+    conn.execute(insert, ("revlog:42",))
+    conn.execute(insert + " ON CONFLICT (idempotency_key) DO NOTHING", ("revlog:42",))
+    count = "SELECT count(*) FROM study_events WHERE idempotency_key = 'revlog:42'"
+    assert conn.execute(count).fetchone()[0] == 1
+    fails(conn, "INSERT INTO study_events (event_type, idempotency_key) VALUES ('attempt', 'revlog:42')", psycopg.errors.UniqueViolation)
+    conn.execute("INSERT INTO study_events (event_type) VALUES ('attempt'), ('attempt')")
