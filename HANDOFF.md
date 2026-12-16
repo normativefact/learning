@@ -154,13 +154,18 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
   (`db/migrations/001_core_graph.sql` with RLS role split, frozen active items,
   `(concept, rung)` `requires` floors, `evidence.supersedes_id`), checksummed
   `scripts/db_bootstrap.py`, role-aware CLI (`scripts/study_db.py` with
-  cycle-safe `prereq-floor`), and idempotent one-way vault map importer
-  (`scripts/import_vault_map.py`) are merged on `main`. Both `ml-systems` and
-  `meta-ethics` maps are loaded in `study_dev`. Live `LearningVault/` loop is
-  still file-backed and not yet wired to Postgres.
+  cycle-safe `prereq-floor` and `@-` stdin support), one-way vault map importer
+  (`scripts/import_vault_map.py`), and read-only Markdown view renderer
+  (`scripts/render_vault_views.py`) are merged on `main`. Both `ml-systems` and
+  `meta-ethics` maps are loaded in `study_dev` and rendered to
+  `LearningVault/views/`.
+- `LearningVault/` (`/learn`, `/grade`, `AGENTS.md`, `study-planner`,
+  `study-writer`, `study-grader`) is now wired to `study_db.py` and
+  `render_vault_views.py` (with legacy `study/keys/` fallback for in-flight
+  pre-Postgres items like `q-8f3d2a7c` and `q-4e8b2a6f`).
 - Retired Pilot 0 engine (`src/kb/`, `src/learnharness/`, `courses/`, legacy
-  `docs/`, and 19 legacy test files) has been removed. Suite: 21 Postgres
-  schema/CLI/importer tests passing (`uv run --extra dev pytest -q`).
+  `docs/`, and 19 legacy test files) has been removed. Suite: 23 Postgres
+  schema/CLI/importer/renderer tests passing (`uv run --extra dev pytest -q`).
 - `LearningVault/` is ignored by `.gitignore`; its workflow, notes, source
   copies, and archives are intentionally untracked.
 

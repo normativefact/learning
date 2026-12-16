@@ -14,8 +14,11 @@ agent instructions live separately in `LearningVault/AGENTS.md` (untracked).
   `prereq-floor` traversal.
 - `scripts/import_vault_map.py` — one-way idempotent importer from
   `LearningVault/` `map.yaml` files into Postgres.
-- `tests/` — schema, RLS, CLI, and importer tests running strictly against
-  `study_test` (never `study_dev`).
+- `scripts/render_vault_views.py` — read-only Obsidian Markdown view renderer
+  (`index.md`, `<domain>/map.md`, `<domain>/progress.md`) connecting strictly as
+  `study_agent`.
+- `tests/` — schema, RLS, CLI, importer, and renderer tests running strictly
+  against `study_test` (never `study_dev`).
 - `LearningVault/` — git-ignored live Obsidian vault and OpenCode study loop.
   **Never read `LearningVault/study/keys/` and never edit `LearningVault/`
   unless explicitly asked.**

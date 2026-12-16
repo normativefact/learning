@@ -62,12 +62,14 @@ def owner(migrated):
         conn.close()
 
 
-def _run(script: Path, args: list[str]) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, str(script), *args], text=True, capture_output=True, check=False)
+def _run(script: Path, args: list[str], *, stdin: str | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [sys.executable, str(script), *args], input=stdin, text=True, capture_output=True, check=False
+    )
 
 
-def run_cli(role: str, *args: str) -> subprocess.CompletedProcess:
-    return _run(STUDY_DB, ["--url", TEST_DSN, "--role", role, *args])
+def run_cli(role: str, *args: str, stdin: str | None = None) -> subprocess.CompletedProcess:
+    return _run(STUDY_DB, ["--url", TEST_DSN, "--role", role, *args], stdin=stdin)
 
 
 def run_import(*args: str) -> subprocess.CompletedProcess:
@@ -129,10 +131,10 @@ def test_role_boundaries_over_real_cli(owner):
     assert got["concept"]["id"] == "c1" and len(got["rungs"]) == 1 and len(got["edges"]) == 1 and len(got["evidence"]) == 1
     assert [c["id"] for c in ok_json(run_cli("agent", "concept-list", "--domain", "d1"))] == ["c1", "c2"]
 
-    # study_writer authors items and keys; cannot mutate graph or events.
-    assert ok_json(run_cli("writer", "item-upsert", "i1", "--concept", "c1", "--rung", "0", "--atomicity", "atomic", "--kind", "check", "--prompt", "Q1"))["id"] == "i1"
-    assert ok_json(run_cli("writer", "key-upsert", "i1", "--verifier", "exact", "--key", "A1", "--spec", '{"value":"A1"}'))["item_id"] == "i1"
-    assert ok_json(run_cli("writer", "item-get", "i1", "--with-key"))["key"]["key_md"] == "A1"
+    # study_writer authors items and keys (including multi-line @- stdin); cannot mutate graph or events.
+    assert ok_json(run_cli("writer", "item-upsert", "i1", "--concept", "c1", "--rung", "0", "--atomicity", "atomic", "--kind", "check", "--prompt", "@-", stdin="Q1 line 1\n1:\n"))["prompt_md"] == "Q1 line 1\n1:\n"
+    assert ok_json(run_cli("writer", "key-upsert", "i1", "--verifier", "exact", "--key", "@-", "--spec", '{"value":"A1"}', stdin="A1\nRubric"))["key_md"] == "A1\nRubric"
+    assert ok_json(run_cli("writer", "item-get", "i1", "--with-key"))["key"]["key_md"] == "A1\nRubric"
     assert_denied(run_cli("writer", "concept-upsert", "w1", "--title", "No"))
     assert_denied(run_cli("writer", "event-add", "attempt", "--concept", "c1"))
 
@@ -146,7 +148,7 @@ def test_role_boundaries_over_real_cli(owner):
     assert_denied(run_cli("agent", "event-add", "grade", "--item", "i1", "--verdict", "correct"))
 
     # study_grader reads keys and logs grade events; blocked on attempts and graph writes.
-    assert ok_json(run_cli("grader", "item-get", "i1", "--with-key"))["key"]["key_md"] == "A1"
+    assert ok_json(run_cli("grader", "item-get", "i1", "--with-key"))["key"]["key_md"] == "A1\nRubric"
     grade = ok_json(run_cli("grader", "event-add", "grade", "--concept", "c1", "--item", "i1", "--verdict", "correct", "--score", "1.0", "--status-band", "green"))
     assert grade["actor"] == "study_grader" and grade["verdict"] == "correct"
     assert_denied(run_cli("grader", "event-add", "attempt", "--concept", "c1"))

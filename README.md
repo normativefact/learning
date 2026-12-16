@@ -10,7 +10,8 @@ See [HANDOFF.md](HANDOFF.md) for current project state and active study progress
 - **`scripts/db_bootstrap.py`** — Idempotent, SHA-256 checksummed migration runner.
 - **`scripts/study_db.py`** — Role-aware JSON CLI for reading/writing the graph, items/keys, events, and computing cycle-safe prerequisite floors (`prereq-floor`).
 - **`scripts/import_vault_map.py`** — One-way idempotent importer from `LearningVault/` `map.yaml` files into Postgres.
-- **`tests/`** — Schema, RLS, CLI, and importer tests against an isolated `study_test` database.
+- **`scripts/render_vault_views.py`** — Read-only Obsidian Markdown view generator (`LearningVault/views/`) connecting strictly as `study_agent`.
+- **`tests/`** — Schema, RLS, CLI, importer, and view-renderer tests against an isolated `study_test` database.
 
 ## Quick start
 

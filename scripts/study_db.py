@@ -81,6 +81,12 @@ def _dump(value: Any, *, stream=None) -> None:
     print(json.dumps(value, indent=2, default=str), file=stream or sys.stdout)
 
 
+def _text_arg(value: str | None) -> str | None:
+    if value == "@-":
+        return sys.stdin.read()
+    return value
+
+
 def _parse_json_object(text: str, flag: str) -> str:
     try:
         value = json.loads(text)
@@ -156,7 +162,7 @@ def _cmd_rung_upsert(conn: psycopg.Connection, args: argparse.Namespace) -> Any:
             summary = EXCLUDED.summary, status = EXCLUDED.status
         RETURNING *
         """,
-        (args.concept_id, args.rung, args.summary, args.status),
+        (args.concept_id, args.rung, _text_arg(args.summary), args.status),
     ).fetchone()
 
 
@@ -175,7 +181,7 @@ def _cmd_edge_upsert(conn: psycopg.Connection, args: argparse.Namespace) -> Any:
         """,
         (
             args.from_id, args.kind, args.from_rung, args.to_id, args.to_rung,
-            args.clause_id, args.weight, args.status, args.note,
+            args.clause_id, args.weight, args.status, _text_arg(args.note),
         ),
     ).fetchone()
 
@@ -192,7 +198,7 @@ def _cmd_evidence_add(conn: psycopg.Connection, args: argparse.Namespace) -> Any
         (
             args.target_type, args.target_id, args.target_rung, args.supersedes_id,
             args.source_kind, args.source_ref, args.quote, args.alignment,
-            args.verdict, args.note,
+            args.verdict, _text_arg(args.note),
         ),
     ).fetchone()
 
@@ -229,7 +235,7 @@ def _cmd_item_upsert(conn: psycopg.Connection, args: argparse.Namespace) -> Any:
             status = EXCLUDED.status
         RETURNING *
         """,
-        (args.id, args.concept, args.rung, args.atomicity, args.kind, args.prompt, args.anki_eligible, args.status),
+        (args.id, args.concept, args.rung, args.atomicity, args.kind, _text_arg(args.prompt), args.anki_eligible, args.status),
     ).fetchone()
 
 
@@ -245,7 +251,7 @@ def _cmd_key_upsert(conn: psycopg.Connection, args: argparse.Namespace) -> Any:
             verifier_spec = EXCLUDED.verifier_spec
         RETURNING *
         """,
-        (args.item_id, args.verifier, args.key, spec),
+        (args.item_id, args.verifier, _text_arg(args.key), spec),
     ).fetchone()
 
 
