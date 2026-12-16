@@ -9,19 +9,30 @@ dist/
 .devenv*
 devenv.local.nix
 .direnv
-# Obsidian (volatile state & vault-wide)
-**/.obsidian/workspace.json
-**/.obsidian/workspace-mobile.json
-**/.obsidian/graph.json
-**/.obsidian/cache
+.claude/
 .trash/
 .DS_Store
 Thumbs.db
 
-# Obsidian vault (all notes; untracked for now)
-/LearningVault/
+# Binary PDFs anywhere in the repo
+*.pdf
 
+# Obsidian volatile/personal state — only core-plugins.json is tracked
+**/.obsidian/*
+!**/.obsidian/core-plugins.json
+
+# LearningVault: exclude personal/runtime state, keys, ML sources, and personal books
+/LearningVault/.study/keys/
+/LearningVault/.study/queue/*.md
+!/LearningVault/.study/queue/README.md
+/LearningVault/assets/
 /LearningVault/pdfs/
-# pilot workspace runtime files
+/LearningVault/sources/pdfs/
+/LearningVault/sources/cs249r_book/
+/LearningVault/sources/blitzstein-hwang-c-1-and-2.md
+/LearningVault/views/ml-systems/
+/LearningVault/views/index.md
+
+# Legacy pilot workspace runtime files
 /pilot/vault/sessions
 /pilot/vault/.obsidian/

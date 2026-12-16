@@ -1,0 +1,4 @@
+# Keep binary/generated media out of the vault git repo; Obsidian can still read them.
+assets/
+*.pdf
+.trash/
