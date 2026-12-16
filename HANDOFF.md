@@ -1,6 +1,6 @@
 # Handoff note for LLMs
 
-Last updated: 2026-12-16 02:55
+Last updated: 2026-12-16 06:45
 
 This is the live state of the project. Update this file as the conversation and
 the vault state change.
@@ -151,6 +151,12 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
 ## Repo state
 
 - Repo: `/home/normativefact/projects/learning`, branch `main`.
+- Local Postgres via `devenv` (`study_dev` + `study_test`), hardened core schema
+  (`db/migrations/001_core_graph.sql` with RLS role split, frozen active items,
+  `(concept, rung)` `requires` floors, `evidence.supersedes_id`), and checksummed
+  `scripts/db_bootstrap.py` are merged on `main`. Suite: 143 tests passing
+  (`uv run --extra dev --extra db pytest -q`). Live `LearningVault/` loop is
+  still file-backed and untouched.
 - Recent commits: `e5dd71a` removed the manual prototype kit; `2edb5f6`
   removed the overengineered pilot. The Python test suite passed earlier after
   the proto removal: 127 tests.
