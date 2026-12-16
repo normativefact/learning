@@ -304,25 +304,45 @@ def _cmd_due_reviews(conn: psycopg.Connection, args: argparse.Namespace) -> Any:
             c.domain,
             rs.rung,
             rs.state,
+            rs.lifecycle_state,
             rs.stability,
             rs.difficulty,
             rs.reps,
             rs.lapses,
+            rs.implicit_credit_count,
             rs.due_at,
             rs.last_review_at,
             COALESCE((
-                SELECT COUNT(*)
-                FROM edges e
-                WHERE e.to_concept_id = rs.concept_id
-                  AND e.kind = 'requires'
-                  AND e.status <> 'retired'
-            ), 0) AS dependents_count
+                SELECT COUNT(DISTINCT (child_rs.concept_id, child_rs.rung))
+                FROM review_state child_rs
+                JOIN concepts cc ON cc.id = child_rs.concept_id
+                WHERE cc.status <> 'retired'
+                  AND child_rs.lifecycle_state = 'active'
+                  AND child_rs.due_at <= COALESCE(%(as_of)s::timestamptz, now())
+                  AND (
+                      (
+                          child_rs.concept_id = rs.concept_id
+                          AND child_rs.rung < rs.rung
+                      )
+                      OR EXISTS (
+                          SELECT 1
+                          FROM edges e
+                          WHERE e.from_concept_id = rs.concept_id
+                            AND e.to_concept_id = child_rs.concept_id
+                            AND e.kind IN ('encompasses', 'requires')
+                            AND e.status <> 'retired'
+                            AND (e.from_rung IS NULL OR e.from_rung <= rs.rung)
+                            AND (e.to_rung IS NULL OR e.to_rung = child_rs.rung)
+                      )
+                  )
+            ), 0) AS encompassed_due_count
         FROM review_state rs
         JOIN concepts c ON c.id = rs.concept_id
         WHERE c.status <> 'retired'
+          AND rs.lifecycle_state = 'active'
           AND rs.due_at <= COALESCE(%(as_of)s::timestamptz, now())
           AND (%(domain)s::text IS NULL OR c.domain = %(domain)s)
-        ORDER BY dependents_count DESC, rs.due_at ASC, rs.concept_id ASC, rs.rung ASC
+        ORDER BY encompassed_due_count DESC, rs.due_at ASC, rs.concept_id ASC, rs.rung ASC
         LIMIT %(limit)s
         """,
         {"domain": args.domain, "as_of": args.as_of, "limit": args.limit},

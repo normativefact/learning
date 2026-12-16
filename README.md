@@ -1,6 +1,6 @@
 # learning
 
-An **agent-owned study system** backed by a local **PostgreSQL knowledge graph**, **FSRS-6 spaced retrieval** (non-atomic concepts in Postgres, optional atomic flashcards via AnkiConnect), **decoupled Layer 2 learning specs**, and an **Obsidian vault** (`LearningVault/`) as a clean read-only dashboard + session workspace.
+An **agent-owned study system** backed by a local **PostgreSQL knowledge graph**, **FIRe-on-FSRS-6 spaced retrieval** (relational concepts in Postgres, optional atomic flashcards via AnkiConnect), **decoupled Layer 2 learning specs**, and an **Obsidian vault** (`LearningVault/`) as a clean read-only dashboard + session workspace.
 
 ---
 
@@ -14,12 +14,16 @@ flowchart LR
 
     PG -->|"read-only render"| MD["LearningVault/views/\n(map.md, progress.md)"]
     PG <-->|"opt-in atomic items"| ANKI["Anki via AnkiConnect\n(scripts/sync_anki.py)"]
-    PG <-->|"non-atomic concepts"| FSRS["Postgres FSRS-6 Scheduler\n(scripts/fsrs_scheduler.py)"]
+    PG <-->|"relational concepts"| FSRS["Postgres FIRe-on-FSRS-6 Scheduler\n(scripts/fsrs_scheduler.py)"]
     SPEC["domain_specs/ + methods/\n(outside .opencode/)"] -.->|"resolved at runtime"| L
     PG -->|"retention outcomes"| EVAL["scripts/eval_telemetry.py"]
 ```
 
-- **PostgreSQL is the source of truth** for concepts, rungs (`R0–R4`), typed edges (including cycle-safe `requires` prerequisite floors), append-only evidence, items + hidden answer keys, graded events, and FSRS review state.
+- **PostgreSQL is the source of truth** for concepts, rungs (`R0–R4`), typed edges (including cycle-safe `requires` prerequisite floors), append-only evidence, items + hidden answer keys, graded events, and FIRe + FSRS review state.
+- **Anki vs. Postgres boundary:** **Anki** holds atomic items—arbitrary labels, tip-of-tongue definitions, symbols, syntax, and formulas—with 5s cards and standard FSRS at 0.85–0.90 desired retention. **Postgres** holds relational concepts—dependencies, mechanisms, preserves/omits boundaries, contrasting cases, and multi-step problems—scheduled with FIRe-on-FSRS at 0.70–0.80 desired retention (default 0.75) and higher initial stability.
+- **FIRe-on-FSRS-6 scheduler:** Background scheduler applies Fractional Implicit Repetition on top of FSRS-6. Fractional stability credit `S_new = S_old + w * (S_full - S_old)` propagates down encompassing/`requires` edges and lower rungs (guarded by `R_C < 0.92`); failure knockback reopens subsumed children on parent failure; due reviews are served top-down in batches (repetition compression).
+- **Lifecycle state** (`review_state.lifecycle_state`): `active` (FSRS-scheduled, top-down batched), `subsumed` (covered by mastered higher rungs or mastered parents with `sum(w) >= 1.0`, hidden from the explicit queue), and `dormant` (finished goal frozen via `fsrs_scheduler.py set-lifecycle --domain <d> --state dormant`, passive retrievability tracking).
+- **Active-only review default:** Never schedule re-reads or passive recall; always ask for predictions with reasoning, edge-case solving, or comparisons/contrasting cases.
 - **Role-level key isolation & RLS:** Runtime scripts never connect as superuser. `study_agent` cannot read `item_keys` or insert `grade` events; `study_writer` authors items/keys; `study_grader` reads keys and logs grades; `study_sync` syncs opt-in Anki items; `study_scheduler` maintains `review_state`.
 - **Chat is the interface; files are memory:** Run OpenCode inside `LearningVault/` with `/learn` and `/grade`. Obsidian `views/` is regenerated read-only Markdown.
 - **Decoupled Layer 2 specs:** Per-domain defaults (`domain_specs/*.yaml`) and declarative learning methods (`methods/*.yaml`) live at the repo root—outside `.opencode/`—and are evaluated against real retention outcomes via `scripts/eval_telemetry.py`.
@@ -51,13 +55,13 @@ uv run --extra dev pytest -q                   # run full test suite against stu
 
 | Path | Description |
 |---|---|
-| `db/migrations/` | Core schema (`001_core_graph.sql`), Anki sync role (`002_study_sync_role.sql`), and FSRS review state (`003_fsrs_review_state.sql`). |
+| `db/migrations/` | Core schema (`001_core_graph.sql`), Anki sync role (`002_study_sync_role.sql`), FSRS review state (`003_fsrs_review_state.sql`), and FIRe lifecycle state (`004_fire_lifecycle_state.sql`). |
 | `domain_specs/` & `methods/` | Layer 2 declarative YAML registries for per-domain defaults and learning method contracts (strictly outside `.opencode/`). |
 | `LearningVault/` | Obsidian vault + OpenCode `/learn`, `/grade`, `/tidy` loop with the Meta-Ethics demo showcase (personal keys, PDFs, and `.obsidian` user prefs are git-ignored). |
 | `scripts/db_bootstrap.py` | Idempotent, SHA-256 checksummed migration runner. |
 | `scripts/study_db.py` | Thin, role-aware JSON CLI (`study_agent`, `study_writer`, `study_grader`) with `prereq-floor` and `due-reviews`. |
 | `scripts/render_vault_views.py` | Read-only Obsidian Markdown view renderer (`LearningVault/views/`) connecting strictly as `study_agent`. |
-| `scripts/fsrs_scheduler.py` | Background Postgres FSRS-6 scheduler (`sync`, `status`, `due`) connecting strictly as `study_scheduler` for `non_atomic` concepts. |
+| `scripts/fsrs_scheduler.py` | Background Postgres FIRe-on-FSRS-6 scheduler (`sync`, `status`, `due`, `set-lifecycle`) connecting strictly as `study_scheduler` for relational (`non_atomic`) concepts. |
 | `scripts/sync_anki.py` | AnkiConnect HTTP bridge (`status`, `push`, `pull`) connecting strictly as `study_sync` for opt-in `atomic` items. |
 | `scripts/spec_registry.py` | Validator and resolver (`validate`, `list-domains`, `list-methods`, `resolve`) for `domain_specs/` and `methods/`. |
 | `scripts/eval_telemetry.py` | Read-only retention telemetry evaluator (`report`, `check-drift`) connecting strictly as `study_agent`. |
@@ -77,9 +81,10 @@ uv run python scripts/study_db.py --role agent concept-list
 uv run python scripts/study_db.py --role agent prereq-floor meta-ethics:t4-arguments-evidence --rung 1
 uv run python scripts/study_db.py --role agent due-reviews --limit 5
 
-# Background FSRS-6 sync & status (study_scheduler)
+# Background FIRe-on-FSRS-6 sync & status (study_scheduler)
 uv run python scripts/fsrs_scheduler.py sync
 uv run python scripts/fsrs_scheduler.py status
+uv run python scripts/fsrs_scheduler.py set-lifecycle --domain meta-ethics --state dormant
 
 # Render read-only Obsidian views (study_agent)
 uv run python scripts/render_vault_views.py --out LearningVault/views

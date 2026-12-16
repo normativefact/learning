@@ -122,8 +122,23 @@ Vault files:
     copied from the question's labels. Never leave only an empty marker for a
     multi-part question. For a choice item, list the choice label line(s) too.
     The learner should be able to fill blanks without inventing structure.
-12. **Stop at the cutoff.** When every done-when item in `.study/goal.md` is true,
-    say so and stop assigning work.
+12. **Active-only reviews — never re-read, never passive recall.** Every
+    relational review or check must require active synthesis: a **prediction
+    with reasoning**, **edge-case solving**, or a **comparison / contrasting
+    case** (mechanisms, preserves/omits boundaries). Never schedule re-read
+    reviewing or passive recall drills.
+13. **Strict Anki (atomic) vs. Postgres (relational) boundary:**
+    - **Anki (`atomic`):** Arbitrary labels, tip-of-the-tongue definitions,
+      symbol meanings, syntax, specific formulas. High-frequency, tiny 5-second
+      cards under standard FSRS (`0.85–0.90` desired retention).
+    - **Postgres (`non_atomic` / relational):** Dependencies, mechanisms,
+      preserves/omits boundaries, contrasting cases, multi-step problem types.
+      Low-frequency, top-down synthesis checks under FIRe-on-FSRS (`0.70–0.80`
+      desired retention, higher initial stability, fractional credit
+      propagation, and aggressive subsumption).
+14. **Stop at the cutoff.** When every done-when item in `.study/goal.md` is true,
+    say so, stop assigning work, and optionally freeze the finished domain in
+    the scheduler (`fsrs_scheduler.py set-lifecycle --domain <domain> --state dormant`).
 
 ## `/learn` workflow
 
@@ -146,9 +161,11 @@ Vault files:
    and ask confirm/correct there. Stop only for that confirmation.
 5. Once the overview is confirmed:
    - Check `due-reviews` first (after unresolved red/orange items): if any
-     non-atomic `(concept_id, rung)` is overdue, surface a short conceptual
-     re-check for the top due item (prerequisite-first) before introducing a
-     brand-new territory.
+     `active` relational `(concept_id, rung)` is overdue, surface a short
+     top-down synthesis re-check (prediction with reasoning, edge case, or
+     contrasting comparison — never a re-read or passive recall) for the top
+     due item (highest-level encompassing node first so passing it clears
+     encompassed children via FIRe) before introducing a brand-new territory.
    - Run `study_db.py --role agent prereq-floor <concept-id> --rung <k>` for the
      territory you are about to open; if an unvalidated or external prerequisite
      floor blocks it, address or confirm that floor first.

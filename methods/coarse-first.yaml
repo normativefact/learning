@@ -23,3 +23,12 @@ steps:
     description: Issue a check with hidden key and record a graded study_event.
 defaults:
   max_due_reviews: 3
+  scheduler: fire_on_fsrs
+  desired_retention: 0.75
+  review_mode: active_only
+  allowed_review_prompts:
+    - prediction_with_reasoning
+    - edge_case_solving
+    - contrasting_comparison
+  forbid_passive_recall: true
+  forbid_reread_reviews: true

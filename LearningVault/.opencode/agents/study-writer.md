@@ -57,9 +57,15 @@ uv run --project .. python ../scripts/study_db.py --role writer key-upsert <item
 EOF
 ```
 
-- Set `--atomicity atomic` only for isolated recall facts/definitions/formulas;
-  use `--atomicity non_atomic` for conceptual explanations, contrasts, synthesis,
-  or multi-step code tasks.
+- **Strict Anki vs. Postgres boundary:** Set `--atomicity atomic` **only** for
+  arbitrary labels, tip-of-the-tongue definitions, symbol meanings, syntax, or
+  specific formulas (5-second Anki cards). Use `--atomicity non_atomic` for
+  relational items: dependencies, mechanisms, preserves/omits boundaries,
+  contrasting cases, or multi-step problem types.
+- **Active-only checks (default):** For relational checks and reviews, always
+  ask for **predictions (with reasoning)**, **edge-case solving**, or
+  **comparisons / contrasting cases**. Never write re-read prompts or passive
+  recall questions.
 - Do **not** write new key files into `.study/keys/`. Postgres `item_keys` is the
   canonical hidden key store.
 

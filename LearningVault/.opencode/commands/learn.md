@@ -30,9 +30,10 @@ substance in chat.
   ask confirm/correct in chat. Stop only for that confirmation.
 - Once the overview is confirmed:
   - Check `due-reviews` first (after unresolved red/orange items): if any
-    non-atomic `(concept_id, rung)` is overdue, surface a short conceptual
-    re-check for the top due item (prerequisite-first) before introducing a
-    brand-new territory.
+    `active` relational `(concept_id, rung)` is overdue, surface a short
+    top-down synthesis check (prediction + reasoning, edge-case solving, or
+    contrasting comparison — **never** a re-read or passive recall) for the top
+    due item before introducing a brand-new territory.
   - Check prerequisite floors for the next territory first:
     `uv run --project .. python ../scripts/study_db.py --role agent prereq-floor <concept-id> --rung <k>`.
     If an external or unvalidated floor blocks entry, address or confirm it

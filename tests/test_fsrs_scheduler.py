@@ -24,7 +24,12 @@ STUDY_DB = SCRIPTS / "study_db.py"
 
 sys.path.insert(0, str(SCRIPTS))
 from db_bootstrap import apply_migrations  # noqa: E402
-from fsrs_scheduler import grade_to_rating  # noqa: E402
+from fsrs_scheduler import (  # noqa: E402
+    DEFAULT_RELATIONAL_RETENTION,
+    apply_fire_credit,
+    grade_to_rating,
+    make_relational_scheduler,
+)
 
 TEST_DSN = os.environ.get(
     "STUDY_TEST_DATABASE_URL",
@@ -116,8 +121,8 @@ def test_study_scheduler_role_isolation(owner):
         agent_conn.rollback()
 
 
-def test_fsrs_sync_filters_atomic_is_idempotent_and_orders_prereqs_first(owner):
-    # Seed two concepts: prereq <- advanced
+def test_fsrs_sync_filters_atomic_is_idempotent_and_orders_top_down(owner):
+    # Seed two concepts: advanced --requires--> prereq
     owner.execute(
         """
         INSERT INTO concepts (id, title, kind, domain, zoom, status) VALUES
@@ -166,25 +171,190 @@ def test_fsrs_sync_filters_atomic_is_idempotent_and_orders_prereqs_first(owner):
     assert code == 0
     assert res["processed_events"] == 2
     assert res["updated_rungs"] == 2
+    assert res["desired_retention"] == pytest.approx(DEFAULT_RELATIONAL_RETENTION)
 
     # Second sync is a no-op (idempotent via last_event_id)
     code, res2 = _run_cli(FSRS_CLI, "--db", "study_test", "sync")
     assert code == 0
     assert res2["processed_events"] == 0
 
-    # study_db.py --role agent due-reviews surfaces prereq first (dependents_count=1 > 0)
+    # study_db.py --role agent due-reviews orders top-down (advanced encompasses due prereq)
     code, due = _run_cli(
         STUDY_DB, "--role", "agent", "--db", "study_test", "due-reviews", "--domain", "demo"
     )
     assert code == 0
     assert len(due) == 2
-    assert due[0]["concept_id"] == "demo:prereq"
-    assert due[0]["dependents_count"] == 1
-    assert due[1]["concept_id"] == "demo:advanced"
-    assert due[1]["dependents_count"] == 0
+    assert due[0]["concept_id"] == "demo:advanced"
+    assert due[0]["encompassed_due_count"] == 1
+    assert due[1]["concept_id"] == "demo:prereq"
+    assert due[1]["encompassed_due_count"] == 0
 
-    # fsrs_scheduler.py status returns retrievability
+    # fsrs_scheduler.py status returns retrievability and lifecycle_state
     code, status_rows = _run_cli(FSRS_CLI, "--db", "study_test", "status", "--domain", "demo")
     assert code == 0
     assert len(status_rows) == 2
+    assert all(r["lifecycle_state"] == "active" for r in status_rows)
     assert all(0.0 <= r["retrievability"] <= 1.0 for r in status_rows)
+
+
+def test_relational_scheduler_has_lower_retention_and_higher_initial_stability():
+    rel = make_relational_scheduler()
+    std = fsrs.Scheduler(desired_retention=0.90, enable_fuzzing=False)
+    assert 0.70 <= rel.desired_retention <= 0.80
+    now = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
+    rel_card, _ = rel.review_card(fsrs.Card(), fsrs.Rating.Good, now)
+    std_card, _ = std.review_card(fsrs.Card(), fsrs.Rating.Good, now)
+    assert rel_card.stability > std_card.stability
+
+
+def test_fire_credit_formula_and_retrievability_guardrail():
+    sched = make_relational_scheduler()
+    t0 = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
+    card, _ = sched.review_card(fsrs.Card(), fsrs.Rating.Good, t0)
+    # Move card into Review state via a second Good review 2 days later
+    t1 = t0 + timedelta(days=2)
+    card, _ = sched.review_card(card, fsrs.Rating.Good, t1)
+    assert card.state == fsrs.State.Review
+
+    # 1. Guardrail: 1 hour after review, R_C >= 0.92 -> NO bump
+    same_day = t1 + timedelta(hours=1)
+    assert apply_fire_credit(card, weight=0.6, review_dt=same_day, scheduler=sched) is None
+
+    # 2. After decay (e.g. 10 days later, R_C < 0.92) -> fractional stability bump
+    later = t1 + timedelta(days=10)
+    r_c = sched.get_card_retrievability(card, current_datetime=later)
+    assert r_c < 0.92
+    res = apply_fire_credit(card, weight=0.6, review_dt=later, scheduler=sched)
+    assert res is not None
+    updated, meta = res
+    expected_s = meta["s_old"] + 0.6 * (meta["s_full"] - meta["s_old"])
+    assert updated.stability == pytest.approx(expected_s, rel=1e-3)
+    assert meta["s_old"] < updated.stability < meta["s_full"]
+    assert updated.due > later
+
+
+def test_fire_credit_subsumption_and_failure_knockback(owner):
+    owner.execute(
+        """
+        INSERT INTO concepts (id, title, kind, domain, zoom, status) VALUES
+            ('fire:child', 'Child Concept', 'concept', 'fire', 1, 'source_grounded'),
+            ('fire:parent1', 'Parent 1', 'concept', 'fire', 1, 'source_grounded'),
+            ('fire:parent2', 'Parent 2', 'concept', 'fire', 1, 'source_grounded')
+        """
+    )
+    # Two parents encompass child with w=0.6 each -> sum(w) = 1.2 >= 1.0 once both mastered
+    owner.execute(
+        """
+        INSERT INTO edges (from_concept_id, kind, from_rung, to_concept_id, to_rung, weight, status)
+        VALUES
+            ('fire:parent1', 'encompasses', 2, 'fire:child', 2, 0.6, 'source_grounded'),
+            ('fire:parent2', 'encompasses', 2, 'fire:child', 2, 0.6, 'source_grounded')
+        """
+    )
+    t0 = datetime.now(timezone.utc) - timedelta(days=30)
+    t1 = t0 + timedelta(days=2)
+    t2 = t1 + timedelta(days=14)
+    t3 = t2 + timedelta(days=1)
+    # Master child first, then let it decay for 14 days, then master parent1 and parent2
+    owner.execute(
+        """
+        INSERT INTO study_events
+            (occurred_at, event_type, actor, concept_id, rung, score, verdict, status_band)
+        VALUES
+            (%s, 'grade', 'study_grader', 'fire:child', 2, 0.95, 'correct', 'green'),
+            (%s, 'grade', 'study_grader', 'fire:child', 2, 0.95, 'correct', 'green'),
+            (%s, 'grade', 'study_grader', 'fire:parent1', 2, 0.95, 'correct', 'green'),
+            (%s, 'grade', 'study_grader', 'fire:parent1', 2, 0.95, 'correct', 'green'),
+            (%s, 'grade', 'study_grader', 'fire:parent2', 2, 0.95, 'correct', 'green'),
+            (%s, 'grade', 'study_grader', 'fire:parent2', 2, 0.95, 'correct', 'green')
+        """,
+        (t0, t1, t0, t2, t0, t3),
+    )
+    owner.commit()
+
+    code, res = _run_cli(FSRS_CLI, "--db", "study_test", "sync", "--domain", "fire")
+    assert code == 0
+    assert len(res["fire_credits"]) >= 1
+    assert any(
+        c["child_concept_id"] == "fire:child" for c in res["fire_credits"]
+    )
+    assert any(
+        s["concept_id"] == "fire:child" and s["lifecycle_state"] == "subsumed"
+        for s in res["subsumed_transitions"]
+    )
+
+    # Child is now subsumed -> hidden from explicit due queue even far in the future
+    far_future = (datetime.now(timezone.utc) + timedelta(days=365)).isoformat()
+    code, due_rows = _run_cli(
+        FSRS_CLI, "--db", "study_test", "due", "--domain", "fire", "--as-of", far_future
+    )
+    assert code == 0
+    assert all(r["concept_id"] != "fire:child" for r in due_rows)
+
+    # Now fail parent1 -> knockback must reopen child from subsumed -> active!
+    t_fail = datetime.now(timezone.utc) - timedelta(hours=1)
+    owner.execute(
+        """
+        INSERT INTO study_events
+            (occurred_at, event_type, actor, concept_id, rung, score, verdict, status_band)
+        VALUES (%s, 'grade', 'study_grader', 'fire:parent1', 2, 0.20, 'incorrect', 'red')
+        """,
+        (t_fail,),
+    )
+    owner.commit()
+
+    code, res_fail = _run_cli(FSRS_CLI, "--db", "study_test", "sync", "--domain", "fire")
+    assert code == 0
+    assert any(
+        kb["reopened_concept_id"] == "fire:child" for kb in res_fail["knockbacks"]
+    )
+
+    code, status_after = _run_cli(FSRS_CLI, "--db", "study_test", "status", "--domain", "fire")
+    child_row = next(r for r in status_after if r["concept_id"] == "fire:child")
+    assert child_row["lifecycle_state"] == "active"
+
+
+def test_dormant_lifecycle_excludes_from_due_and_tracks_passive_retrievability(owner):
+    owner.execute(
+        """
+        INSERT INTO concepts (id, title, kind, domain, zoom, status) VALUES
+            ('done:c1', 'Finished Goal Concept', 'concept', 'done', 1, 'validated')
+        """
+    )
+    t0 = datetime.now(timezone.utc) - timedelta(days=20)
+    owner.execute(
+        """
+        INSERT INTO study_events
+            (occurred_at, event_type, actor, concept_id, rung, score, verdict, status_band)
+        VALUES (%s, 'grade', 'study_grader', 'done:c1', 1, 0.95, 'correct', 'green')
+        """,
+        (t0,),
+    )
+    owner.commit()
+
+    code, _ = _run_cli(FSRS_CLI, "--db", "study_test", "sync", "--domain", "done")
+    assert code == 0
+
+    # Freeze domain as dormant
+    code, set_res = _run_cli(
+        FSRS_CLI, "--db", "study_test", "set-lifecycle", "--domain", "done", "--state", "dormant"
+    )
+    assert code == 0
+    assert set_res["updated"] == 1
+
+    # Excluded from due even far in the future
+    far_future = (datetime.now(timezone.utc) + timedelta(days=365)).isoformat()
+    code, due_rows = _run_cli(
+        FSRS_CLI, "--db", "study_test", "due", "--domain", "done", "--as-of", far_future
+    )
+    assert code == 0
+    assert due_rows == []
+
+    # Status still passively tracks retrievability
+    code, status_rows = _run_cli(
+        FSRS_CLI, "--db", "study_test", "status", "--domain", "done", "--as-of", far_future
+    )
+    assert code == 0
+    assert len(status_rows) == 1
+    assert status_rows[0]["lifecycle_state"] == "dormant"
+    assert 0.0 < status_rows[0]["retrievability"] < 0.90
