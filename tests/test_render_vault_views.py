@@ -95,13 +95,18 @@ def test_render_views_filters_retired_superseded_and_never_leaks_keys(owner, tmp
     db_ok("agent", "edge-upsert", "demo:t2", "requires", "ext:linalg", "--from-rung", "1", "--to-rung", "2")
     db_ok("agent", "edge-upsert", "demo:t1", "related", "demo:old")
 
+    # Create a real .md source file under tmp_path/sources/ to verify heading-link resolution.
+    src_file = tmp_path / "sources" / "book.md"
+    src_file.parent.mkdir(parents=True, exist_ok=True)
+    src_file.write_text("# Book\n\n## 1. Core Idea\nLine 4.\n\n## 2. Deep Dive\nLine 7.\n", encoding="utf-8")
+
     old_ev = db_ok("agent", "evidence-add", "concept", "demo:t1", "--source-kind", "model", "--source-ref", "draft#1", "--note", "SUPERSEDED_NOTE")
     db_ok(
         "agent", "evidence-add", "concept", "demo:t1",
-        "--source-kind", "local_source", "--source-ref", "book.md#L10",
+        "--source-kind", "local_source", "--source-ref", "sources/book.md §2 L7",
         "--supersedes-id", str(old_ev["id"]), "--note", "CURRENT_NOTE",
     )
-    db_ok("agent", "evidence-add", "concept", "demo:goal", "--source-kind", "local_source", "--source-ref", "book.md#L99", "--verdict", "gap", "--note", "Missing proof")
+    db_ok("agent", "evidence-add", "concept", "demo:goal", "--source-kind", "local_source", "--source-ref", "sources/book.md L4", "--verdict", "gap", "--note", "Missing proof")
 
     # Author item + secret key using stdin (@-).
     db_ok(
@@ -145,6 +150,8 @@ def test_render_views_filters_retired_superseded_and_never_leaks_keys(owner, tmp
     assert '["Territory (One)"]' in map_md
     assert "requires R0→R1" in map_md
     assert "CURRENT_NOTE" in map_md
+    assert "[[sources/book#2. Deep Dive|book §2 L7]]" in map_md
+    assert "[[sources/book#1. Core Idea|book L4]]" in map_md
     assert "SUPERSEDED_NOTE" not in map_md
     assert "Retired Node" not in map_md
     assert "Missing proof" in map_md

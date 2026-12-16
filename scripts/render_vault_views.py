@@ -72,6 +72,71 @@ def _safe_domain_slug(domain: str) -> str:
     return slug or "uncategorized"
 
 
+MD_REF_RE = re.compile(r"^(?P<path>(?:[A-Za-z0-9._-]+/)*[A-Za-z0-9._-]+\.md)(?:\s+(?P<rest>.+))?$")
+HEADING_RE = re.compile(r"^#{1,6}\s+(.+?)\s*$")
+SEC_NUM_RE = re.compile(r"§\s*(\d+(?:\.\d+)*)")
+LINE_NUM_RE = re.compile(r"\bL(\d+)")
+
+
+def _load_md_headings(path: Path, cache: dict[Path, list[tuple[int, str]]]) -> list[tuple[int, str]]:
+    if path in cache:
+        return cache[path]
+    headings: list[tuple[int, str]] = []
+    if path.is_file():
+        for lineno, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), start=1):
+            m = HEADING_RE.match(line)
+            if m:
+                headings.append((lineno, m.group(1).strip()))
+    cache[path] = headings
+    return headings
+
+
+def _resolve_heading(headings: list[tuple[int, str]], rest: str) -> str | None:
+    if not headings or not rest:
+        return None
+    if rest.startswith("#"):
+        wanted = rest[1:].strip().lower()
+        for _, title in headings:
+            if title.lower() == wanted:
+                return title
+    sec_m = SEC_NUM_RE.search(rest)
+    if sec_m:
+        num = sec_m.group(1)
+        sec_pat = re.compile(rf"^{re.escape(num)}(?:[.\s:–—-]|$)")
+        for _, title in headings:
+            if sec_pat.match(title):
+                return title
+    line_m = LINE_NUM_RE.search(rest)
+    if line_m:
+        target_line = int(line_m.group(1))
+        best: str | None = None
+        for lineno, title in headings:
+            if lineno <= target_line:
+                best = title
+            else:
+                break
+        if best is not None:
+            return best
+    return None
+
+
+def _format_source_ref(source_ref: str, vault_root: Path | None, cache: dict[Path, list[tuple[int, str]]]) -> str:
+    m = MD_REF_RE.match(source_ref.strip())
+    if not m:
+        return f"`{source_ref}`"
+    rel_md = m.group("path")
+    rest = (m.group("rest") or "").strip()
+    no_ext = rel_md[:-3]
+    heading = None
+    if vault_root is not None:
+        headings = _load_md_headings(vault_root / rel_md, cache)
+        heading = _resolve_heading(headings, rest)
+    target = f"{no_ext}#{heading}" if heading else no_ext
+    stem = Path(rel_md).stem
+    label = f"{stem} {rest}" if rest else stem
+    return f"[[{target}|{label}]]"
+
+
 def _load_snapshot(conn: psycopg.Connection) -> dict[str, Any]:
     db_name = conn.execute("SELECT current_database() AS db").fetchone()["db"]
     concepts = conn.execute(
@@ -124,7 +189,11 @@ def _render_domain_map(
     edges_out: dict[str, list[dict[str, Any]]],
     ev_by_c: dict[str, list[dict[str, Any]]],
     all_concepts: dict[str, dict[str, Any]],
+    *,
+    vault_root: Path | None = None,
+    heading_cache: dict[Path, list[tuple[int, str]]] | None = None,
 ) -> str:
+    cache = heading_cache if heading_cache is not None else {}
     slug = _safe_domain_slug(domain)
     lines = [BANNER.format(db=db), f"# {domain} — Knowledge Map\n\n"]
     lines.append(f"← [[views/index|All domains]] · [[views/{slug}/progress|Progress]]\n\n")
@@ -218,11 +287,12 @@ def _render_domain_map(
 
         evs = [ev for ev in ev_by_c.get(c["id"], []) if ev["verdict"] != "gap"]
         if evs:
-            lines.append("\n> [!note]- Evidence\n")
+            lines.append("\n> [!quote]- Sources & Evidence\n")
             for ev in evs:
                 rung_tag = f" [R{ev['target_rung']}]" if ev["target_rung"] is not None else ""
                 note_part = f" — {ev['note']}" if ev["note"] else ""
-                lines.append(f"> - `{ev['source_kind']}` `{ev['source_ref']}`{rung_tag} ({ev['alignment']}){note_part}\n")
+                ref_link = _format_source_ref(ev["source_ref"], vault_root, cache)
+                lines.append(f"> - {ref_link}{rung_tag} (`{ev['source_kind']}`, {ev['alignment']}){note_part}\n")
         lines.append("\n")
 
     # Any remaining unattached zoom>=2 concepts
@@ -242,7 +312,8 @@ def _render_domain_map(
         lines.append("## Open Gaps & Disputes\n\n> [!warning]- Recorded gaps\n")
         for ev in gaps:
             text = ev["note"] or ev["quote"] or ev["source_ref"]
-            lines.append(f"> - `{ev['target_id']}` ({ev['verdict']}): {text} (`{ev['source_ref']}`)\n")
+            ref_link = _format_source_ref(ev["source_ref"], vault_root, cache)
+            lines.append(f"> - `{ev['target_id']}` ({ev['verdict']}): {text} ({ref_link})\n")
         lines.append("\n")
 
     return "".join(lines)
@@ -387,6 +458,9 @@ def render_views(
     )
     written.append(str(index_path))
 
+    vault_root = out_dir.resolve().parent
+    heading_cache: dict[Path, list[tuple[int, str]]] = {}
+
     for dom in target_domains:
         slug = _safe_domain_slug(dom)
         map_path = out_dir / slug / "map.md"
@@ -394,7 +468,15 @@ def render_views(
         _atomic_write(
             map_path,
             _render_domain_map(
-                snap["db"], dom, concepts_by_dom[dom], rungs_by_c, edges_out, ev_by_c, all_concepts_map
+                snap["db"],
+                dom,
+                concepts_by_dom[dom],
+                rungs_by_c,
+                edges_out,
+                ev_by_c,
+                all_concepts_map,
+                vault_root=vault_root,
+                heading_cache=heading_cache,
             ),
         )
         _atomic_write(prog_path, _render_domain_progress(snap["db"], dom, events_by_dom[dom]))
