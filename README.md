@@ -6,12 +6,15 @@ See [HANDOFF.md](HANDOFF.md) for current project state and active study progress
 
 ## What's in this repo
 
-- **`db/migrations/001_core_graph.sql`** — Core PostgreSQL schema: concepts, rungs (`R0–R4`), typed edges (`contains`, `requires` prerequisite floors, `contrasts`, `generalizes`, `related`), append-only evidence with `supersedes_id`, items + hidden answer keys isolated by Postgres roles (`study_agent`, `study_writer`, `study_grader`), and RLS-guarded `study_events`.
+- **`db/migrations/`** — Core PostgreSQL schema (`001_core_graph.sql`, `002_study_sync_role.sql`): concepts, rungs (`R0–R4`), typed edges (`contains`, `requires` prerequisite floors, `contrasts`, `generalizes`, `related`), append-only evidence with `supersedes_id`, items + hidden answer keys isolated by Postgres roles (`study_agent`, `study_writer`, `study_grader`, `study_sync`), and RLS-guarded `study_events`.
 - **`scripts/db_bootstrap.py`** — Idempotent, SHA-256 checksummed migration runner.
 - **`scripts/study_db.py`** — Role-aware JSON CLI for reading/writing the graph, items/keys, events, and computing cycle-safe prerequisite floors (`prereq-floor`).
 - **`scripts/import_vault_map.py`** — One-way idempotent importer from `LearningVault/` `map.yaml` files into Postgres.
 - **`scripts/render_vault_views.py`** — Read-only Obsidian Markdown view generator (`LearningVault/views/`) connecting strictly as `study_agent`.
-- **`tests/`** — Schema, RLS, CLI, importer, and view-renderer tests against an isolated `study_test` database.
+- **`scripts/ingest_pdf.py`** — PDF → page-anchored, citable Markdown converter for `LearningVault/sources/`.
+- **`scripts/sync_anki.py`** — AnkiConnect HTTP bridge (`status`, `push`, `pull`) connecting strictly as `study_sync` for opt-in `atomic` items.
+- **`scripts/tidy_note.py`** — Session note section-collapsing helper for Obsidian.
+- **`tests/`** — Schema, RLS, CLI, importer, view-renderer, PDF ingestion, and Anki sync tests against an isolated `study_test` database.
 
 ## Quick start
 

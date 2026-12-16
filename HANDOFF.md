@@ -151,14 +151,16 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
 
 - Repo: `/home/normativefact/projects/learning`, branch `main`.
 - Local Postgres via `devenv` (`study_dev` + `study_test`), hardened core schema
-  (`db/migrations/001_core_graph.sql` with RLS role split, frozen active items,
-  `(concept, rung)` `requires` floors, `evidence.supersedes_id`), checksummed
-  `scripts/db_bootstrap.py`, role-aware CLI (`scripts/study_db.py` with
-  cycle-safe `prereq-floor` and `@-` stdin support), one-way vault map importer
-  (`scripts/import_vault_map.py`), and read-only Markdown view renderer
-  (`scripts/render_vault_views.py`) are merged on `main`. Both `ml-systems` and
-  `meta-ethics` maps are loaded in `study_dev` and rendered to
-  `LearningVault/views/`.
+  (`db/migrations/001_core_graph.sql`, `002_study_sync_role.sql` with RLS role
+  split for `study_agent`/`study_writer`/`study_grader`/`study_sync`, frozen
+  active items, `(concept, rung)` `requires` floors, `evidence.supersedes_id`),
+  checksummed `scripts/db_bootstrap.py`, role-aware CLI (`scripts/study_db.py`),
+  one-way importer (`scripts/import_vault_map.py`), read-only Markdown view
+  renderer (`scripts/render_vault_views.py`), PDF→Markdown converter
+  (`scripts/ingest_pdf.py`), and AnkiConnect sync bridge (`scripts/sync_anki.py`)
+  are on `main`. Both `ml-systems` and `meta-ethics` maps are loaded in
+  `study_dev` and rendered to `LearningVault/views/`. `blitzstein-hwang-c-1-and-2.pdf`
+  is extracted to `LearningVault/sources/blitzstein-hwang-c-1-and-2.md`.
 - `LearningVault/` (`/learn`, `/grade`, `AGENTS.md`, `study-planner`,
   `study-writer`, `study-grader`) is wired to `study_db.py`,
   `render_vault_views.py`, and `scripts/tidy_note.py` (with legacy
@@ -170,8 +172,8 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
   `study/archive/`, `study/checks/`, `study/map.yaml`, `study/progress.md`)
   were removed.
 - Retired Pilot 0 engine (`src/kb/`, `src/learnharness/`, `courses/`, legacy
-  `docs/`, and 19 legacy test files) has been removed. Suite: 23 Postgres
-  schema/CLI/importer/renderer tests passing (`uv run --extra dev pytest -q`).
+  `docs/`, and 19 legacy test files) has been removed. Suite: 25 passing tests
+  (+ 2 optional real-`map.yaml` skips) via `uv run --extra dev pytest -q`.
 - `LearningVault/` is ignored by `.gitignore`; its workflow, notes, source
   copies, and archives are intentionally untracked.
 

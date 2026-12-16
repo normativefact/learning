@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "psycopg[binary]>=3.2",
+    "pypdf>=5",
     "pyyaml>=6",
 ]
 
