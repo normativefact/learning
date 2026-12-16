@@ -17,10 +17,12 @@ agent instructions live separately in `LearningVault/AGENTS.md` (untracked).
 - `scripts/render_vault_views.py` — read-only Obsidian Markdown view renderer
   (`index.md`, `<domain>/map.md`, `<domain>/progress.md`) connecting strictly as
   `study_agent`.
+- `scripts/tidy_note.py` — collapses prior `##` sections of a session note into
+  Obsidian callouts, leaving only the newest section open.
 - `tests/` — schema, RLS, CLI, importer, and renderer tests running strictly
   against `study_test` (never `study_dev`).
 - `LearningVault/` — git-ignored live Obsidian vault and OpenCode study loop.
-  **Never read `LearningVault/study/keys/` and never edit `LearningVault/`
+  **Never read `LearningVault/.study/keys/` and never edit `LearningVault/`
   unless explicitly asked.**
 
 ## Conventions

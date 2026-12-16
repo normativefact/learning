@@ -160,9 +160,15 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
   `meta-ethics` maps are loaded in `study_dev` and rendered to
   `LearningVault/views/`.
 - `LearningVault/` (`/learn`, `/grade`, `AGENTS.md`, `study-planner`,
-  `study-writer`, `study-grader`) is now wired to `study_db.py` and
-  `render_vault_views.py` (with legacy `study/keys/` fallback for in-flight
-  pre-Postgres items like `q-8f3d2a7c` and `q-4e8b2a6f`).
+  `study-writer`, `study-grader`) is wired to `study_db.py`,
+  `render_vault_views.py`, and `scripts/tidy_note.py` (with legacy
+  `.study/keys/` fallback for in-flight pre-Postgres items like `q-8f3d2a7c`
+  and `q-4e8b2a6f`).
+- Obsidian vault cleaned to bare-bones visible folders (`sessions/`,
+  `sources/` including `sources/pdfs/`, `views/`, plus `AGENTS.md`); internal
+  study state lives hidden in `.study/`, and dead legacy files (`Learning Systems/`,
+  `study/archive/`, `study/checks/`, `study/map.yaml`, `study/progress.md`)
+  were removed.
 - Retired Pilot 0 engine (`src/kb/`, `src/learnharness/`, `courses/`, legacy
   `docs/`, and 19 legacy test files) has been removed. Suite: 23 Postgres
   schema/CLI/importer/renderer tests passing (`uv run --extra dev pytest -q`).
