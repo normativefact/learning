@@ -21,9 +21,8 @@ Python tutoring engine.
 - There is no MCP server, no Python engine, and no fixed course state machine
   for this loop. The agent owns goal clarification, coarse planning, teaching,
   grading, and revision; only small checks are tool-like.
-- The old `learnharness`/`kb` packages and `docs/PILOT.md` describe the retired
-  Pilot 0/prototype-kit era. They remain in the repo as history/reference; do
-  not revive `learn proto` or `pilot/vault` as the study loop.
+- The retired Pilot 0 `src/learnharness/` and `src/kb/` packages, legacy docs,
+  and legacy tests have been completely removed from the repo.
 
 ## Current goal state
 
@@ -144,8 +143,8 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
 - The vault is shared across turns/agents. Before moving or rewriting vault
   files, list recent timestamps and preserve concurrent work; do not assume
   `study/` only contains files you created.
-- Root `AGENTS.md` contains repository-development instructions for the old
-  `kb`/`learnharness` code; `LearningVault/AGENTS.md` is the actual study-agent
+- Root `AGENTS.md` contains repository-development instructions for the
+  Postgres backend/CLI; `LearningVault/AGENTS.md` is the actual study-agent
   instruction file.
 
 ## Repo state
@@ -157,16 +156,13 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
   `scripts/db_bootstrap.py`, role-aware CLI (`scripts/study_db.py` with
   cycle-safe `prereq-floor`), and idempotent one-way vault map importer
   (`scripts/import_vault_map.py`) are merged on `main`. Both `ml-systems` and
-  `meta-ethics` maps are loaded in `study_dev`. Suite: 148 tests passing
-  (`uv run --extra dev --extra db pytest -q`). Live `LearningVault/` loop is
-  still file-backed and untouched.
-- Recent commits: `e5dd71a` removed the manual prototype kit; `2edb5f6`
-  removed the overengineered pilot. The Python test suite passed earlier after
-  the proto removal: 127 tests.
+  `meta-ethics` maps are loaded in `study_dev`. Live `LearningVault/` loop is
+  still file-backed and not yet wired to Postgres.
+- Retired Pilot 0 engine (`src/kb/`, `src/learnharness/`, `courses/`, legacy
+  `docs/`, and 19 legacy test files) has been removed. Suite: 21 Postgres
+  schema/CLI/importer tests passing (`uv run --extra dev pytest -q`).
 - `LearningVault/` is ignored by `.gitignore`; its workflow, notes, source
   copies, and archives are intentionally untracked.
-- The old `src/kb/` and `src/learnharness/` code remains for reference; the
-  prototype does not call it.
 
 ## Next steps
 

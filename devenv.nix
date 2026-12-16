@@ -26,11 +26,8 @@
     '';
   };
 
-  # The grader shells out to these CLIs (`claude -p`, `codex exec`, `agy -p`).
-  # They're not packaged here; install whichever you use on your PATH.
-
   enterShell = ''
-    echo "learnharness dev shell: run 'pytest' or 'learn --help'"
+    echo "learning dev shell: run 'devenv up -d', 'scripts/db_bootstrap.py', or 'pytest'"
   '';
 
   enterTest = ''

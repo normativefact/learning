@@ -1,41 +1,20 @@
-[build-system]
-requires = ["setuptools>=68"]
-build-backend = "setuptools.build_meta"
-
 [project]
-name = "learnharness"
-version = "0.1.0"
-description = "A tutoring engine, served over MCP, for learning with CLI agents (Claude Code, Codex, Antigravity) on your own subscriptions."
+name = "learning"
+version = "0.2.0"
+description = "PostgreSQL knowledge graph, role-aware study CLI, and agent-owned study prototype."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "mcp>=1.2",
-    "pypdf>=4",
+    "psycopg[binary]>=3.2",
     "pyyaml>=6",
-    "sympy>=1.12",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8"]
 db = ["psycopg[binary]>=3.2"]
 
-[project.scripts]
-learn = "learnharness.cli:main"
-kb = "kb.cli:main"
-
-[tool.setuptools.packages.find]
-where = ["src"]
-
-[tool.setuptools.package-data]
-learnharness = [
-    "pedagogy/briefs/*.md",
-    "grading/*.md",
-    "discovery/*.md",
-    "resources/courses/*.yaml",
-    "resources/vault_template/*.md",
-    "resources/vault_template/commands/*.md",
-]
-kb = ["samples/*.yaml"]
+[tool.uv]
+package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
