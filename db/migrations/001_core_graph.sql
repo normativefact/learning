@@ -97,10 +97,11 @@ CREATE TABLE edges (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CHECK (from_concept_id <> to_concept_id),
-    -- A prerequisite floor is a (concept, rung) pair; a rung-less 'requires' has no floor.
-    CHECK (kind <> 'requires' OR to_rung IS NOT NULL),
-    -- Its index also serves from_concept_id lookups and FK cascades.
-    UNIQUE NULLS NOT DISTINCT (from_concept_id, from_rung, to_concept_id, to_rung, kind, clause_id)
+    -- A prerequisite floor connects (from_concept, from_rung) -> (to_concept, to_rung);
+    -- use from_rung = 0 for an entry-level floor.
+    CHECK (kind <> 'requires' OR (from_rung IS NOT NULL AND to_rung IS NOT NULL)),
+    -- Its index also serves (from_concept_id, kind, from_rung) lookups and FK cascades.
+    UNIQUE NULLS NOT DISTINCT (from_concept_id, kind, from_rung, to_concept_id, to_rung, clause_id)
 );
 
 CREATE INDEX idx_edges_to_kind ON edges (to_concept_id, kind);
@@ -114,6 +115,7 @@ CREATE TABLE evidence (
     target_type TEXT NOT NULL CHECK (target_type IN ('concept', 'concept_rung', 'edge', 'item')),
     target_id TEXT NOT NULL,
     target_rung rung_level,
+    supersedes_id BIGINT REFERENCES evidence(id) ON DELETE RESTRICT,
     source_kind TEXT NOT NULL
         CHECK (source_kind IN ('local_source', 'textbook', 'mathlib', 'syllabus', 'model', 'inferred', 'human', 'learner')),
     source_ref TEXT NOT NULL,
@@ -123,10 +125,13 @@ CREATE TABLE evidence (
     verdict TEXT,
     note TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CHECK ((target_type = 'concept_rung') = (target_rung IS NOT NULL))
+    CHECK ((target_type = 'concept_rung') = (target_rung IS NOT NULL)),
+    CHECK (supersedes_id IS NULL OR supersedes_id <> id)
 );
 
 CREATE INDEX idx_evidence_target ON evidence (target_type, target_id, target_rung);
+CREATE INDEX idx_evidence_supersedes_id ON evidence (supersedes_id)
+    WHERE supersedes_id IS NOT NULL;
 
 CREATE TABLE items (
     id TEXT PRIMARY KEY CHECK (id ~ '^[a-z0-9][a-z0-9:_-]*$'),

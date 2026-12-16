@@ -258,15 +258,52 @@ def test_restrict_protects_items_and_telemetry(conn):
     assert conn.execute("SELECT count(*) FROM concept_rungs WHERE concept_id = 'del-free'").fetchone()[0] == 0
 
 
-def test_requires_edge_needs_to_rung(conn):
+def test_requires_edge_needs_both_rungs(conn):
     conn.execute("INSERT INTO concepts (id, title) VALUES ('req-a', 'A'), ('req-b', 'B')")
     fails(
         conn,
         "INSERT INTO edges (from_concept_id, from_rung, to_concept_id, kind) VALUES ('req-a', 2, 'req-b', 'requires')",
         psycopg.errors.CheckViolation,
     )
-    conn.execute("INSERT INTO edges (from_concept_id, to_concept_id, to_rung, kind) VALUES ('req-a', 'req-b', 1, 'requires')")
+    fails(
+        conn,
+        "INSERT INTO edges (from_concept_id, to_concept_id, to_rung, kind) VALUES ('req-a', 'req-b', 1, 'requires')",
+        psycopg.errors.CheckViolation,
+    )
+    conn.execute(
+        "INSERT INTO edges (from_concept_id, from_rung, to_concept_id, to_rung, kind) "
+        "VALUES ('req-a', 0, 'req-b', 1, 'requires')"
+    )
     conn.execute("INSERT INTO edges (from_concept_id, to_concept_id, kind) VALUES ('req-a', 'req-b', 'related')")
+
+
+def test_evidence_supersedes_id(conn):
+    conn.execute("INSERT INTO concepts (id, title) VALUES ('sup', 'Sup')")
+    first_id = conn.execute(
+        "INSERT INTO evidence (target_type, target_id, source_kind, source_ref) "
+        "VALUES ('concept', 'sup', 'model', 'bad-ref') RETURNING id"
+    ).fetchone()[0]
+    conn.execute("SET LOCAL ROLE study_agent")
+    second_id = conn.execute(
+        "INSERT INTO evidence (target_type, target_id, supersedes_id, source_kind, source_ref) "
+        "VALUES ('concept', 'sup', %s, 'local_source', 'good-ref') RETURNING id",
+        (first_id,),
+    ).fetchone()[0]
+    assert second_id != first_id
+    conn.execute("RESET ROLE")
+    fails(
+        conn,
+        "INSERT INTO evidence (id, target_type, target_id, supersedes_id, source_kind, source_ref) "
+        "OVERRIDING SYSTEM VALUE VALUES (999999, 'concept', 'sup', 999999, 'model', 'self')",
+        psycopg.errors.CheckViolation,
+    )
+    fails(conn, f"DELETE FROM evidence WHERE id = {first_id}", psycopg.errors.RestrictViolation)
+
+
+def test_bootstrap_rejects_modified_migration_checksum(migrated, tmp_path):
+    (tmp_path / "001_core_graph.sql").write_text("-- tampered\n", encoding="utf-8")
+    with pytest.raises(RuntimeError, match="checksum mismatch"):
+        apply_migrations(migrated["dsn"], migrations_dir=tmp_path)
 
 
 def test_idempotency_key_dedupes_backfills(conn):
