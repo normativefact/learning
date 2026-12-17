@@ -1,0 +1,62 @@
+id: math-atom-triad
+version: 1
+summary: >-
+  Atom-by-atom mastery loop for math and mathy-physics domains: quick
+  prerequisite refreshers, pre-question -> advanced worked example -> fresh
+  math/symbolic post-question, mandatory Anki atomic extraction, cumulative
+  mixed checks every pair of atoms, and an integrated Tier 3 territory capstone
+  after all atoms pass (> 0.75).
+target_atomicity:
+  - atomic
+  - non_atomic
+inputs:
+  - concept_graph
+  - prereq_floor
+  - due_reviews
+  - local_sources
+  - prior_items
+outputs:
+  - refresher_note
+  - pre_check_item
+  - worked_example_note
+  - post_check_item
+  - mix_check_item
+  - capstone_item
+  - atomic_anki_items
+  - grade_event
+  - anki_sync
+steps:
+  - name: due_check
+    description: Surface overdue active relational reviews before opening new atoms.
+  - name: floor_check_and_refresher
+    description: Verify prerequisite floors and deliver a 30-60s quick refresher when an already-learned prerequisite was forgotten.
+  - name: pre_question
+    description: Present a cold placement pre-question for the current atom (never blocks or shames).
+  - name: advanced_worked_example
+    description: Present a high-information step-by-step worked example with derivations, numbers/symbols, assumptions, units, sanity checks, edge cases, traps, and a what-would-change-if case (no hidden graded question).
+  - name: post_question_and_anki_extract
+    description: Issue a fresh math/symbolic transfer post-question requiring at least one novel operation/formula/concept not in any prior check, and extract new formulas/symbols/labels into separate Anki-eligible atomic items.
+  - name: cumulative_mix
+    description: After each pair of passed atoms (> 0.75), issue a cumulative mixed check requiring both atoms and prior territory atoms.
+  - name: territory_capstone
+    description: Only after all atoms in the territory pass (> 0.75), run an integrated Tier 3 capstone requiring the full chain.
+defaults:
+  max_due_reviews: 3
+  scheduler: fire_on_fsrs
+  desired_retention: 0.75
+  atom_pass_threshold: 0.75
+  mix_every_n_atoms: 2
+  cumulative_mixing: true
+  anki_mandatory: true
+  anki_push_cadence: atom_or_batch
+  require_novel_operation: true
+  reject_lookalike_reskins: true
+  quick_refreshers_enabled: true
+  review_mode: active_only
+  allowed_review_prompts:
+    - prediction_with_reasoning
+    - edge_case_solving
+    - contrasting_comparison
+    - symbolic_numeric_transfer
+  forbid_passive_recall: true
+  forbid_reread_reviews: true

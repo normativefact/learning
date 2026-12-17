@@ -358,3 +358,122 @@ def test_dormant_lifecycle_excludes_from_due_and_tracks_passive_retrievability(o
     assert len(status_rows) == 1
     assert status_rows[0]["lifecycle_state"] == "dormant"
     assert 0.0 < status_rows[0]["retrievability"] < 0.90
+
+
+def test_attempt_presented_at_caps_latency_and_anchors_fsrs_review_time(owner):
+    owner.execute(
+        """
+        INSERT INTO concepts (id, title, kind, domain, zoom, status)
+        VALUES ('time:c1', 'Timing Concept', 'concept', 'time', 1, 'source_grounded')
+        """
+    )
+    owner.execute(
+        """
+        INSERT INTO items (id, concept_id, rung, atomicity, kind, prompt_md, status) VALUES
+            ('item-fast', 'time:c1', 1, 'non_atomic', 'check', 'Predict X', 'active'),
+            ('item-async', 'time:c1', 2, 'non_atomic', 'check', 'Contrast Y', 'active')
+        """
+    )
+    owner.commit()
+
+    # 1. Active session latency (5 min ago) -> latency_ms populated, no async_gap
+    five_min_ago = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+    code, ev_fast = _run_cli(
+        STUDY_DB, "--role", "agent", "--db", "study_test", "event-add", "attempt",
+        "--concept", "time:c1", "--rung", "1", "--item", "item-fast",
+        "--presented-at", five_min_ago,
+    )
+    assert code == 0
+    assert ev_fast["latency_ms"] is not None
+    assert 250_000 <= ev_fast["latency_ms"] <= 360_000
+    assert "async_gap" not in ev_fast["payload"]
+
+    # 2. Async gap (3 hours ago) -> latency_ms is None, async_gap=True
+    three_hours_ago = (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()
+    code, ev_async = _run_cli(
+        STUDY_DB, "--role", "agent", "--db", "study_test", "event-add", "attempt",
+        "--concept", "time:c1", "--rung", "2", "--item", "item-async",
+        "--presented-at", three_hours_ago,
+    )
+    assert code == 0
+    assert ev_async["latency_ms"] is None
+    assert ev_async["payload"]["async_gap"] is True
+
+    # 3. Delayed grade: attempt happened 4 days ago, grade logged today -> FSRS anchors to attempt_at
+    attempt_dt = datetime.now(timezone.utc) - timedelta(days=4)
+    grade_dt = datetime.now(timezone.utc) - timedelta(minutes=1)
+    owner.execute(
+        "INSERT INTO items (id, concept_id, rung, atomicity, kind, prompt_md, status) "
+        "VALUES ('item-delayed', 'time:c1', 3, 'non_atomic', 'check', 'Edge case Z', 'active')"
+    )
+    owner.execute(
+        """
+        INSERT INTO study_events (occurred_at, event_type, actor, concept_id, rung, item_id)
+        VALUES (%s, 'attempt', 'study_agent', 'time:c1', 3, 'item-delayed')
+        """,
+        (attempt_dt,),
+    )
+    owner.execute(
+        """
+        INSERT INTO study_events
+            (occurred_at, event_type, actor, concept_id, rung, item_id, score, verdict, status_band)
+        VALUES (%s, 'grade', 'study_grader', 'time:c1', 3, 'item-delayed', 0.95, 'correct', 'green')
+        """,
+        (grade_dt,),
+    )
+    owner.commit()
+
+    code, _ = _run_cli(FSRS_CLI, "--db", "study_test", "sync", "--domain", "time")
+    assert code == 0
+    row = owner.execute(
+        "SELECT last_review_at FROM review_state WHERE concept_id = 'time:c1' AND rung = 3"
+    ).fetchone()
+    assert abs((row[0] - attempt_dt).total_seconds()) < 1.0
+
+
+def test_pre_check_grades_do_not_penalize_fsrs_review_state(owner):
+    owner.execute(
+        """
+        INSERT INTO concepts (id, title, kind, domain, zoom, status)
+        VALUES ('math:a1', 'Pinhole Projection', 'concept', 'math', 2, 'source_grounded')
+        """
+    )
+    owner.execute(
+        """
+        INSERT INTO items (id, concept_id, rung, atomicity, kind, prompt_md, status) VALUES
+            ('pre-0001', 'math:a1', 2, 'non_atomic', 'pre-check', 'Cold placement prompt', 'active'),
+            ('q-0001',   'math:a1', 2, 'non_atomic', 'check',     'Post transfer prompt',  'active')
+        """
+    )
+    owner.execute(
+        """
+        INSERT INTO study_events
+            (event_type, actor, concept_id, rung, item_id, score, verdict, status_band)
+        VALUES
+            ('grade', 'study_grader', 'math:a1', 2, 'pre-0001', 0.0, 'empty', 'red')
+        """
+    )
+    owner.commit()
+
+    code, res = _run_cli(FSRS_CLI, "--db", "study_test", "sync", "--domain", "math")
+    assert code == 0
+    assert res["processed_events"] == 0
+    assert owner.execute("SELECT COUNT(*) FROM review_state").fetchone()[0] == 0
+
+    owner.execute(
+        """
+        INSERT INTO study_events
+            (event_type, actor, concept_id, rung, item_id, score, verdict, status_band)
+        VALUES
+            ('grade', 'study_grader', 'math:a1', 2, 'q-0001', 0.85, 'partial', 'orange')
+        """
+    )
+    owner.commit()
+
+    code, res = _run_cli(FSRS_CLI, "--db", "study_test", "sync", "--domain", "math")
+    assert code == 0
+    assert res["processed_events"] == 1
+    row = owner.execute(
+        "SELECT reps, lapses FROM review_state WHERE concept_id = 'math:a1' AND rung = 2"
+    ).fetchone()
+    assert row == (1, 0)

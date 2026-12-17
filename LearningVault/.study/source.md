@@ -1,33 +1,38 @@
-# Source notes
+# Source notes — roof-measurement goal
 
-## Primary sources
+## Primary source
 
-Local cleaned copies of Stanford Encyclopedia of Philosophy (SEP) entries,
-downloaded 2026-12-15 from `plato.stanford.edu`, with author, revision date, and
-URL recorded in each file header. Bibliography sections are omitted from the
-local copies.
-
-| Local file | Entry | Use for this goal |
+| Local file | What it is | Use for this goal |
 | --- | --- | --- |
-| `sources/philosophy/sep-metaethics.md` | Sayre-McCord, *Metaethics* (rev. 2023) | The field overview: general observations, Euthyphro, naturalism/non-naturalism, is/ought and open question, moral epistemology, motives/reasons |
-| `sources/philosophy/sep-moral-realism.md` | Sayre-McCord, *Moral Realism* (rev. 2026) | Realism/anti-realism, disagreement, explanation, metaphysics, psychology, epistemology, semantics |
-| `sources/philosophy/sep-moral-cognitivism.md` | van Roojen, *Moral Cognitivism vs. Non-Cognitivism* (rev. 2023) | Cognitivism, non-cognitivism, emotivism, prescriptivism, expressivism, motivations and objections |
-| `sources/philosophy/sep-naturalism-moral.md` | Lutz, *Moral Naturalism* (rev. 2024) | Naturalism, descriptivism/reductivism, supervenience, objections, Cornell realism, neo-Aristotelianism |
-| `sources/philosophy/sep-moral-non-naturalism.md` | Ridge, *Moral Non-Naturalism* (rev. 2025) | Naturalistic fallacy, open question argument, intuitionism, explanatory impotence, motivation, supervenience |
-| `sources/philosophy/sep-moral-epistemology.md` | Campbell, *Moral Epistemology* (rev. 2024) | Disagreement, motivation, ontological and evolutionary challenges, debunking, methodology |
-| `sources/philosophy/sep-skepticism-moral.md` | Sinnott-Armstrong, *Moral Skepticism* (rev. 2024) | Varieties of skepticism, arguments from disagreement/explanations/regress/skeptical hypotheses |
+| `sources/roof-measurement/syllabus.md` | Learner-provided briefing pasted into chat on 2026-12-17; saved locally with provenance header. | The organizing map for all six modules (Tier 1–4 columns), customer requirements, capture strategies, the 6-stage pipeline, the coarse mental model, and the solved/hard/unsolvable limitations. |
+| `sources/roof-measurement/online-resources.md` | Curated online resource index compiled 2026-12-17 by a research subagent (30 sources across T1–T5 + cross-cutting; URLs verified where possible; full texts not mirrored locally). | External grounding beyond the briefing: textbook/course/paper/doc links for each module; cite by resource title/URL and mark as web-derived/unverified full text where relevant. |
 
-## Why these sources
+## Provenance and honesty
 
-The main *Metaethics* entry supplies the coarse map of the field. The other
-entries provide focused detail for the main debates (realism, cognitivism,
-naturalism/non-naturalism, epistemology, skepticism). Read selectively; the
-whole set is reference material, not assigned reading.
+- The briefing is a `syllabus` source: it names topics and Tier 3 algorithms
+  (e.g., Zhang calibration, LSD, SIFT/SuperPoint+LightGlue, RANSAC, 5/8-point
+  algorithms, COLMAP, Ceres, MVS, VIO, Mask2Former/SAM, RANSAC/PCA plane fit,
+  PolyFit/ILP, CAD→BOM) but gives no derivations, citations, or vendor methods.
+- The two reference roof photographs are **not** stored in this vault. Treat
+  statements about them as the briefing's framing, not measured evidence.
+- Numbers in the briefing (aerial ~1–2% area error, ground ~2–5%, single-view
+  10–30%+, 0.75 in edge tolerance, 8–10% vs 15–18% waste, 60–75% hidden roof)
+  are recorded as claims from the briefing, not independently verified.
+- For Tier 3 explanations that go beyond the briefing's one-liners, mark the
+  claim `model` or `inferred` in notes/map evidence, or add a local reference
+  under `sources/` with provenance. Never invent a quote, heading, or citation.
+
+- Online resource summaries/verification in `online-resources.md` are web-derived
+  and their full texts are not mirrored locally; cite the resource title/URL,
+  and do not quote exact wording as if from a local source unless the text is
+  actually added under `sources/`. Vendor claims (EagleView/Hover) are
+  vendor-reported, not independently validated.
 
 ## Citation rule
 
-When a note or map entry relies on a source, cite a local file and heading or
-line range, e.g. `sources/philosophy/sep-metaethics.md` §1 or
-`sep-moral-realism.md` L9–34. If a claim comes from the model rather than the
-source, mark it `model` or `inferred`. Never invent a page number, quote, or
-section.
+Cite a local file and heading or line range, e.g.
+`sources/roof-measurement/syllabus.md §3` or
+`sources/roof-measurement/syllabus.md #The 6-Stage Measurement Pipeline`.
+In session notes use collapsed Obsidian heading wikilinks such as
+`[[sources/roof-measurement/syllabus#3. The 2D-to-3D Problem: Coarse Picture & Progressive Syllabus|Syllabus §3]]`.
+Never invent a page number, quote, or section.

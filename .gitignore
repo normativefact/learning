@@ -21,8 +21,9 @@ Thumbs.db
 **/.obsidian/*
 !**/.obsidian/core-plugins.json
 
-# LearningVault: exclude personal/runtime state, keys, ML sources, and personal books
+# LearningVault: exclude personal/runtime state, keys, archives, ML sources, and personal books
 /LearningVault/.study/keys/
+/LearningVault/.study/archive/
 /LearningVault/.study/queue/*.md
 !/LearningVault/.study/queue/README.md
 /LearningVault/assets/

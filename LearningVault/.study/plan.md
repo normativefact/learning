@@ -1,179 +1,146 @@
-# Provisional plan — meta-ethics goal
+# Study Plan — 2D-to-3D Roof Measurement (`math-atom-triad`)
 
-Status: provisional
-Created: 2026-12-15
-Goal: `study/goal.md`
-Overview: `study/overview.md`
-Map: `study/map.yaml`
+Status: active (confirmed 2026-12-17; regrouped into 5 territories / 22 atoms)
+Created: 2026-12-17
+Goal: `.study/goal.md`
+Overview: `.study/overview.md`
+Domain spec: `domain_specs/roof-measurement.yaml` (`method: math-atom-triad`, `anki_opt_in: true`)
+Source map: `.study/source.md`
 
-**Current slice:** Stage 4 — T4 arguments and evidence (T3 check passed 0.95 on
-2026-12-16; promote queued T4 orientation + check together).
+**Current slice:** Stage 1 — **T1 Single-View Projective Geometry & Monocular
+Limits**, starting at **T1 A1 (Pinhole projection, $SE(3)$, back-projected rays
+& scale invariance)** under `math-atom-triad`.
+- Prior conceptual check `q-3f8a2c1d` (T1 R1) established coarse Stage-1
+  baseline; old reskinned Tier 3 check `q-7e037691` is retired/superseded by
+  the atomized T1 A1–A5 progression (do **not** reuse `q-7e037691`).
+- Prior stale T2 prefetch files in `.study/queue/` (`orientation-t2-001.md`,
+  `q-9c4e7a2f.md`) are obsolete under the regrouped 5-territory / 22-atom map
+  and should be replaced with fresh T1 A2 triad prefetch once T1 A1 opens.
+- **Physics correction recorded:** The earlier `q-3f8a2c1d` foreshortening
+  feedback had front-elevation vs. nadir geometry inverted. For a horizontal
+  front camera ($\mathbf{v}$ horizontal) looking at front-facing roof slopes, a
+  shallow $4/12$ porch has $|\mathbf{n}\cdot\mathbf{v}| = \sin 18.4^\circ \approx 0.32$,
+  which is compressed *more* than a steeper $10/12$ front-facing slope
+  ($\sin 39.8^\circ \approx 0.64$); from a top-down nadir camera ($\mathbf{v}$
+  vertical), the steeper slope is compressed more ($\cos\theta$). The earlier
+  bogus "foreshortening misconception" flag has been removed; T1 A5 will work
+  both views explicitly in vectors.
 
-### Stage 0 · Orientation (gate; no graded item)
+**Method contract (`math-atom-triad`):**
+- Every atom runs: optional **quick refresher** (30–60s, 5–8 lines max if a
+  prerequisite was forgotten) → **pre-question** (`pre-check`, cold placement;
+  never blocks/shames, excluded from FSRS penalties) → **advanced worked
+  example** (`worked-example`, full numbers/symbols, coordinate frames & sign
+  checks, derivations/"why this step", assumptions, units, sanity checks, traps,
+  "what would change if…"; no hidden graded question) → **post-question**
+  (`check`, fresh math/symbolic transfer requiring at least one novel
+  operation/formula/concept not in any prior check).
+- **Mandatory Anki:** `study-writer` extracts every new formula, symbol
+  definition, and arbitrary label per atom as `--atomicity atomic
+  --anki-eligible --kind flashcard`, and the parent runs
+  `sync_anki.py push --domain roof-measurement` after atom completion or batch.
+- **Advancement (`> 0.75`):** After each pair of passed atoms, run a cumulative
+  **mixed check (`mix-check`)**. Only after **all** atoms in a territory pass
+  (`> 0.75`), run the **integrated Tier 3 capstone (`capstone`)**.
 
-- **Do:** Learner reads the one-page overview and replies confirm / correct /
-  mark familiar. If they want a gap area (e.g., relativism) treated more
-  deeply, record that and revise the plan before Stage 1.
-- **Outcome:** The four territories and the capstone ladder are confirmed or
-  corrected; familiarity marks and desired depth for gap areas are recorded.
-- **Do not:** Ask a diagnostic, graded check, worked calculation, or fine
-  "which position is this?" question before the learner confirms the picture or
-  explicitly asks to skip orientation.
-- **Exit:** Confirm/correct reply received (or explicit "skip orientation"
-  recorded).
+---
 
-### Stage 1 · T1 — field frame
+### Stage 0 · Orientation (completed 2026-12-17)
 
-- **Zoom:** Open T1 with a short orientation note: the four-question grid, meta
-  vs normative vs applied, and one concrete example of a moral claim viewed
-  through the grid. Sources: `sep-metaethics.md` §1 L9–19, §5–6 L79–121.
-- **Outcome (observable):** Learner can label three short examples as
-  meta-ethics / normative ethics / applied ethics and can list the four
-  question types for one moral claim. This is the first check, and it should
-  stay at territory level.
-- **Serves:** done-when 1; sets up done-when 4.
+- Confirmed scope (full 2D-to-3D roof measurement pipeline at Tier 3), regrouped
+  into 5 cohesive mathematical territories / 22 atoms, with checks in T3 Code chat
+  (LaTeX enabled) and online reference index at
+  `sources/roof-measurement/online-resources.md`.
 
-### Stage 2 · T2 — realism axis
+---
 
-- **Zoom:** Local mini-map of the axis: realism, naturalism, non-naturalism,
-  error theory, relativism; stress that these are answers about
-  stance-independent facts and their grounds, not a single ladder. Sources:
-  `sep-metaethics.md` §3 L33–45; `sep-moral-realism.md` §3 L53–87, §6
-  L129–153; `sep-naturalism-moral.md` §1 L9–57; `sep-moral-non-naturalism.md`
-  §1–3 L9–47; `sep-skepticism-moral.md` §1 L9–93.
-- **Outcome:** Learner places the main positions on the axis, distinguishes
-  naturalism from non-naturalism, and explains why error theory is a special
-  case. Relativism is placed at map level only unless the learner asks for more
-  (sources thin; see below).
+### Stage 1 · T1 — Single-View Projective Geometry & Monocular Limits *(5 atoms)*
+
+- **Concept id:** `roof-measurement:t1-camera-single-view`
+- **Atoms:**
+  1. `roof-measurement:t1-a1-pinhole-se3-scale` — Pinhole projection $\tilde{\mathbf{x}} \sim \mathbf{K}[\mathbf{R}\mid\mathbf{t}]\tilde{\mathbf{X}}$, $SE(3)$ chains, pixel→ray back-projection, proof of scale invariance $(\lambda\mathbf{X}, \lambda\mathbf{t})$.
+  2. `roof-measurement:t1-a2-distortion-zhang` — Radial/tangential lens distortion ($k_1, k_2, p_1, p_2$), Zhang checkerboard calibration & undistortion pipeline.
+     - *Mix 1 (A1+A2).*
+  3. `roof-measurement:t1-a3-vanishing-points-lsd` — Vanishing points $\mathbf{v} \sim \mathbf{K}\mathbf{R}\mathbf{d}$, horizon $\mathbf{l}_\infty = \mathbf{v}_1 \times \mathbf{v}_2$, Manhattan orientation, LSD + VP clustering. *(Quick refresher if needed: projective line cross product $\mathbf{p}_1 \times \mathbf{p}_2$.)*
+  4. `roof-measurement:t1-a4-homography-rectification` — Planar homography $\mathbf{x}' \sim \mathbf{H}\mathbf{x}$ (4-point DLT), facade metric rectification & recessed/off-plane anchor scale error. *(Quick refresher if needed: SVD nullspace.)*
+     - *Mix 2 (A1–A4).*
+  5. `roof-measurement:t1-a5-foreshortening-identifiability` — Vector foreshortening $A_{\text{proj}} \approx \frac{f^2}{Z^2}A_{\text{true}}|\mathbf{n}\cdot\mathbf{v}|$ (front-elevation vs. nadir), geometric depth/pitch ambiguity vs. hard occlusion.
+- **T1 Capstone** *(after A1–A5 all `> 0.75`)*: Quantitative single-view audit (rectify facade with $\mathbf{K}, k_1$ + wall anchor, compute front vs. nadir foreshortening ratios, prove numerically why off-plane roof area stays underdetermined).
+- **Serves:** done-when 1.
+
+---
+
+### Stage 2 · T2 — Two-View Geometry, Correspondence & Robust Estimation *(4 atoms)*
+
+- **Concept id:** `roof-measurement:t2-multiview-sfm` · **Prereq floor:** T1 @ R2.
+- **Atoms:**
+  1. `roof-measurement:t2-a1-epipolar-essential-fundamental` — $\mathbf{E} = [\mathbf{t}]_\times\mathbf{R}$, $\mathbf{F} = \mathbf{K}'^{-T}\mathbf{E}\mathbf{K}^{-1}$, $\mathbf{x}'^T\mathbf{F}\mathbf{x}=0$, SVD pose extraction & cheirality. *(Quick refresher if needed: skew-symmetric matrix $[\mathbf{t}]_\times$.)*
+  2. `roof-measurement:t2-a2-matching-ransac` — SIFT vs. SuperPoint+LightGlue matching, Sampson/epipolar inlier distance, RANSAC budget $N = \frac{\log(1-p)}{\log(1-w^s)}$ (5-pt vs. 8-pt), shingle/glare outliers.
+     - *Mix 1 (A1+A2).*
+  3. `roof-measurement:t2-a3-triangulation-parallax` — DLT triangulation, baseline-to-depth ratio $B/Z$, depth error scaling $\sigma_Z \propto Z^2/(fB)$.
+  4. `roof-measurement:t2-a4-incremental-sfm` — COLMAP incremental SfM loop, PnP registration, track management, global gauge freedom & textureless/glossy failure modes.
+     - *Mix 2 (A1–A4).*
+- **T2 Capstone** *(after A1–A4 all `> 0.75`)*: 3-view walk-around analysis (matcher + minimal solver choice, RANSAC budget, gable-peak triangulation + $\sigma_Z$, glossy-roof diagnosis).
 - **Serves:** done-when 2.
 
-### Stage 3 · T3 — cognitivism axis
+---
 
-- **Zoom:** Semantic vs psychological non-cognitivism; emotivism,
-  prescriptivism, expressivism/quasi-realism; internalism; the crosscut with
-  error theory. Sources: `sep-metaethics.md` §4 L47–77;
-  `sep-moral-cognitivism.md` §1 L9–27, §2 L29–95, §3 L97–163;
-  `sep-moral-realism.md` §4 L89–105, §6 L129–149.
-- **Outcome:** Learner classifies a small set of claims/positions as
-  cognitivist or non-cognitivist, explains what each non-cognitivist strategy
-  denies, and states why cognitivism does not entail realism.
-- **Serves:** done-when 2.
+### Stage 3 · T3 — Global Nonlinear Optimization, Densification & Uncertainty *(5 atoms)*
 
-### Stage 4 · T4 — arguments and evidence
-
-- **Zoom:** One argument at a time, with its target and a standard reply:
-  is/ought gap, naturalistic fallacy, open question argument, disagreement,
-  debunking, motivational internalism, skeptical regress. Treat skepticism as a
-  pressure test distinguishing truth-aptness, truth-value, error theory,
-  knowledge, justification, and practical skepticism. Sources:
-  `sep-metaethics.md` §4 L47–77, §5 L79–103;
-  `sep-moral-non-naturalism.md` §1–2 L9–33; `sep-naturalism-moral.md` §4.1
-  L169–183; `sep-moral-realism.md` §1 L9–33, §2 L35–51, §5 L107–127;
-  `sep-skepticism-moral.md` §3 L107–251; `sep-moral-epistemology.md` §1–4
-  L9–155.
-- **Outcome:** Learner reconstructs at least three arguments in their own
-  words and says for each what it targets, what it would establish, and what
-  it does not establish. The skeptical-regress item may be done last as a
-  capstone-adjacent check.
+- **Concept id:** `roof-measurement:t3-global-dense` · **Prereq floor:** T2 @ R2.
+- **Atoms:**
+  1. `roof-measurement:t3-a1-nonlinear-least-squares` — Gauss–Newton & Levenberg–Marquardt ($\mathbf{J}^T\mathbf{J}\Delta\theta = -\mathbf{J}^T\mathbf{r}$), Jacobian linearization, Huber/Cauchy robust kernels. *(Quick refresher if needed: multivariable Taylor expansion.)*
+  2. `roof-measurement:t3-a2-bundle-adjustment-schur` — Sparse BA reprojection objective, $SE(3)$ tangent updates, Schur complement block elimination ($O((m+n)^3) \to O(m^3)$).
+     - *Mix 1 (A1+A2).*
+  3. `roof-measurement:t3-a3-scale-locking-sensor-fusion` — GPS/RTK, IMU/VIO, LiDAR & known-dimension residuals in a joint factor graph / BA objective.
+  4. `roof-measurement:t3-a4-dense-mvs-vs-neural` — MVS photometric consistency vs. NeRF/3DGS volumetric/splat representations and why neural 10–20% error tails fail contractor bids.
+     - *Mix 2 (A1–A4).*
+  5. `roof-measurement:t3-a5-jacobian-uncertainty` — First-order covariance propagation $\Sigma_{\mathbf{y}} = \mathbf{J}\Sigma_{\mathbf{x}}\mathbf{J}^T$ from 3D vertices to facet normals, pitch, and area.
+- **T3 Capstone** *(after A1–A5 all `> 0.75`)*: BA + scale-anchor + MVS stack design for phone walk-around vs. RTK drone (joint residuals, Schur speedup, vertex→area covariance bound, neural-prior rejection).
 - **Serves:** done-when 3.
 
-### Stage 5 · Capstone and cutoff
+---
 
-- **Capstone 1:** Analyze one short moral claim across the four question types
-  (semantic, metaphysical, epistemological, psychological), noting at least two
-  positions' answers and one crosscut (e.g., error theory). This is a written
-  analysis item; outcome is the done-when 4 checklist.
-- **Capstone 2:** Short whiteboard explanation of the landscape and central
-  arguments without reopening the sources. Ask the learner to produce it from
-  memory; grade against done-when 2, 3, and 5, not against reading coverage.
-- **Cutoff:** Once all five done-when items are true, say so and stop assigning
-  meta-ethics reading. Do not require cover-to-cover SEP entry reading.
+### Stage 4 · T4 — Semantic Parsing & Piecewise-Planar Roof Origami *(4 atoms)*
 
-### Sections explicitly skipped
+- **Concept id:** `roof-measurement:t4-semantic-roof-fitting` · **Prereq floor:** T3 @ R2.
+- **Atoms:**
+  1. `roof-measurement:t4-a1-semantic-parsing` — Mask2Former/SAM 2D→3D label projection, tree/chimney/gutter filtering & mask-bleed area bias.
+  2. `roof-measurement:t4-a2-plane-fitting-svd` — $\mathbf{n}^T\mathbf{X}+d=0$ ($\|\mathbf{n}\|=1$), 3D RANSAC plane extraction & orthogonal PCA/SVD regression vs. biased vertical LS on steep gables. *(Quick refresher if needed: SVD smallest singular vector.)*
+     - *Mix 1 (A1+A2).*
+  3. `roof-measurement:t4-a3-intersections-topology` — Exact 3D plane–plane intersection lines (ridges/valleys/hips), roof topology graphs, half-edge meshes, straight skeleton & architectural constraints.
+  4. `roof-measurement:t4-a4-polyfit-watertight-ilp` — PolyFit candidate-face slicing & binary ILP (fitting + coverage + complexity subject to watertight manifold edge constraints); non-planar/occluded failure modes.
+     - *Mix 2 (A1–A4).*
+- **T4 Capstone** *(after A1–A4 all `> 0.75`)*: Twin-gable roof origami design (SVD plane fit, exact 3D valley line, PolyFit binary ILP formulation, tree-occlusion & dormer QA gate).
+- **Serves:** done-when 4.
 
-- `sep-metaethics.md` §7 (freedom/responsibility) and §8 (principles and
-  particular judgments): not needed for the done-when items.
-- Normative and applied ethics beyond brief examples; history of ethics;
-  religious moral theology.
-- Detailed contemporary debates unless a specific one is needed to place a
-  position or explain an argument.
-- Bibliography sections (omitted from local copies anyway).
-- Deep historical or technical treatment of relativism, constructivism, hybrid
-  theories, and detailed linguistics-style expressivism: map-level mention only
-  unless the learner asks; relativism local coverage is thin
-  (`sep-moral-epistemology.md` §1 L21–25).
+---
 
-### Where the map is `model_only`
+### Stage 5 · T5 — Metric Takeoffs, Error Budgets & Acquisition Design *(4 atoms)*
 
-- All zoom-2 nodes are unopened placeholders and are `model_only` by design
-  until the learner enters that territory. Their labels come from the scout
-  grouping, not from a local passage the planner verified.
-- The zoom-2 `relativism` node is `disputed` (thin local coverage), and
-  `gap-contested-boundary-terms` flags that "realism," "non-cognitivism," and
-  "naturalism" are contested/stipulative.
-- Edge `z2-internalism-externalism → t4-arguments-evidence` is `model_only`;
-  the crosscut relation between T2 and T3 is `source_grounded` only at the
-  level of the error-theory case, not as a full map of all positions.
-- No node is `validated` yet; nothing becomes `validated` until the learner
-  demonstrates it or a check confirms it.
+- **Concept id:** `roof-measurement:t5-takeoffs-uncertainty` · **Prereq floor:** T4 @ R2, T1 @ R2.
+- **Atoms:**
+  1. `roof-measurement:t5-a1-facet-metrology` — Pitch $\theta = \arccos(\mathbf{n}\cdot\hat{\mathbf{z}})$, rise/run $= 12\tan\theta$, sloped area $A_{\text{true}} = A_{\text{horiz}}/\cos\theta = A_{\text{horiz}}\sqrt{1+(\text{rise}/\text{run})^2}$, roofing squares.
+  2. `roof-measurement:t5-a2-edges-waste-bom` — Half-edge classification (ridge, hip, valley, rake, eave, step/wall flashing), cut-up waste heuristics (8–10% vs. 15–18%), CAD→XML/BOM.
+     - *Mix 1 (A1+A2).*
+  3. `roof-measurement:t5-a3-error-budgets-bounds` — Applying T3 A5 ($\Sigma_{\text{area}} = \mathbf{J}\Sigma_{\mathbf{X}}\mathbf{J}^T$) to pitch sensitivity $\partial A/\partial\theta$, ~0.75" edge / 1–2% area tolerance checks, statistical vs. unobservable occlusion bounds.
+  4. `roof-measurement:t5-a4-acquisition-feasibility` — Aerial/RTK vs. ground multi-view+IMU/LiDAR vs. single-view trade-offs; formal solved / hard-frontier / fundamentally unsolvable taxonomy.
+     - *Mix 2 (A1–A4).*
+- **T5 / Final Course Capstone** *(after A1–A4 all `> 0.75`)*: Complete Tier 3 pipeline design & numerical audit for a multi-pitch, partially occluded house graded against all six done-when items.
+- **Serves:** done-when 5–6.
 
-### What would change this plan
+---
 
-- **"No clue" / "I don't know" at any check:** switch immediately to an
-  orientation or worked-example note at the same or coarser level (e.g.,
-  re-explain the T2 axis with one concrete case) and stop. Do **not** follow a
-  cold-start blank with another fine question or a multi-part task.
-- **Learner marks a territory familiar in Stage 0:** skip that territory's
-  orientation and use one territory-level check to confirm placement; record
-  the familiarity in the map and plan.
-- **Learner asks for relativism or constructivism depth:** treat as a source
-  gap; mark the node `disputed`/`model_only` and scout the thin local coverage
-  before promising a unit, rather than improvising from background knowledge.
-- **Learner wants the capstone earlier:** pull T4 arguments forward and
-  interleave them with T2/T3, keeping one territory's mini-map before any fine
-  item.
-- **An argument is confused with a position or axes are conflated (especially
-  cognitivism = realism):** add a short worked comparison note at T2/T3 level
-  before asking another check.
-- **A cited source section does not support the claimed summary on reading:**
-  downgrade the node/edge to `model_only` or `disputed` and revise the plan/map
-  with a revision note.
-- **Goal, cutoff, or done-when changes:** re-run scouting/planning and
-  regenerate the overview before any further checks.
-- **Orientation skipped explicitly:** record it, proceed to Stage 1, but still
-  give a one- or two-line local mini-map before the first check.
+### Cutoff & What Changes This Plan
+
+- **Cutoff:** Once all six done-when items are demonstrated through the final integrated capstone, stop assigning new material, keep active-only reviews, and optionally freeze the domain (`fsrs_scheduler.py set-lifecycle --domain roof-measurement --state dormant`).
+- **Forgotten prerequisite:** Deliver a 30–60s `refresher` (5–8 lines max), then continue immediately.
+- **"I don't know" on `pre-check`:** Never shame or block — advance directly to the atom's advanced worked example.
+- **Meta-ethics return:** Restore `.study/archive/2026-12-17-meta-ethics/` (preserving roof-measurement state safely); Postgres `meta-ethics` data is intact.
 
 ## Revision log
 
-- 2026-12-15: Goal changed from ML systems (archived at
-  `study/archive/2026-12-15-ml-systems/`) to meta-ethics. Initial provisional
-  overview, map, and plan from `study-scout` and `study-planner`.
-- 2026-12-15: Learner confirmed the overview and gave familiarity marks:
-  briefly familiar with cognitivism/non-cognitivism and some realism/anti-realism;
-  familiar with naturalistic fallacy and is/ought gap (own formulation);
-  vague on open question argument and disagreement; T1 field frame not marked
-  familiar. Proceed to T1 orientation first; for T2/T3, use a short
-  territory-level check rather than full re-orientation; T4 still needs
-  orientation/worked examples. Relativism depth not requested; keep map-level.
-- 2026-12-15: `check-t1-001` scored 1.00 (all meta/normative/applied labels and
-  four-question mappings correct). T1 `field-frame` status -> validated. Move
-  to T2 realism-axis mini-map/orientation (concise, given partial familiarity),
-  then a short territory-level check.
-- 2026-12-16: `q-6b2e9f41` scored 1.00 (6/6: realism/naturalism/non-naturalism/
-  error theory/relativism and error-theory crosscut all correct, with a sound
-  justification). T2 `realism-axis` status -> validated. Move to T3
-  cognitivism axis using queued orientation+check; prefetch T4 next.
-  Note: learner sees T3 orientation + check together per updated workflow;
-  check item must carry prefilled answer slots per AGENTS.md.
-- 2026-12-16: `q-8f3d2a7c` scored 🟢 0.95 (T3 matches and crosscut correct;
-  refinement: realism requires stance-independent truths, not just some true
-  claims). T3 `cognitivism-axis` status -> validated. Move to T4 arguments and
-  evidence via promoted orientation + first check.
-- 2026-12-16: `q-4e8b2a6f` scored 🟠 0.80 (is/ought gap, open question
-  argument, and all five skepticism labels correct; disagreement limit
-  reversed, debunking target/limit wrong, skeptical regress blank with "no
-  idea"). T4 stays `source_grounded`; added learner evidence. Because 3c was a
-  blank/no-clue, presented worked-example `we-t4-001` on disagreement limit,
-  debunking, and skeptical regress in chat instead of another fine check.
-  Re-check only after learner works through it; capstone item `q-7c51d9e2`
-  remains queued for later.
+- 2026-12-17: Regrouped curriculum into **5 cohesive territories / 22 atoms** under `math-atom-triad` (`domain_specs/roof-measurement.yaml` updated with `anki_opt_in: true`), superseded reskinned Tier 3 check `q-7e037691`, and corrected/removed the inverted front-elevation vs. nadir foreshortening "misconception" note from `q-3f8a2c1d`.
+- 2026-12-17: Online-resources research subagent completed `sources/roof-measurement/online-resources.md` (30 curated resources + top-8 recommendations).
+- 2026-12-17: `q-3f8a2c1d` graded 🟠 0.55 (partial) on T1 R1 conceptual check; moved to atomized Tier 3 plan.
+- 2026-12-17: Goal switched from meta-ethics to 2D-to-3D roof measurement (entire syllabus, Tier 3); meta-ethics archived at `.study/archive/2026-12-17-meta-ethics/`.

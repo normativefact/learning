@@ -1,6 +1,6 @@
 # Handoff note for LLMs
 
-Last updated: 2026-12-16 07:23
+Last updated: 2026-12-17 09:20
 
 This is the live state of the project. Update this file as the conversation and
 the vault state change.
@@ -10,9 +10,10 @@ the vault state change.
 The current experiment is an **agent-owned study prototype**, not the old
 Python tutoring engine.
 
-- The live vault is `LearningVault/` (git-ignored, untracked).
+- The live vault is `LearningVault/` (select demo/workflow files tracked; personal
+  keys, PDFs, queue items, and Obsidian user prefs are git-ignored).
 - The study agent's instructions are `LearningVault/AGENTS.md`.
-- The OpenCode commands are `.opencode/commands/learn.md` and `grade.md`.
+- The OpenCode commands are `.opencode/commands/learn.md`, `grade.md`, and `tidy.md`.
 - The subagents are `.opencode/agents/study-scout.md`, `study-planner.md`,
   `study-writer.md`, and `study-grader.md`. All four are pinned to
   `opencode-go/deepseek-v4.1-flash#max` in their frontmatter to minimize bad
@@ -26,34 +27,52 @@ Python tutoring engine.
 
 ## Current goal state
 
-- **Active goal:** meta-ethics (`LearningVault/study/goal.md` and
-  `study/source.md`).
-  - Source material: local SEP entry copies in `LearningVault/sources/philosophy/`.
-  - This is a test of two things: (1) setting the previous goal aside cleanly,
-    and (2) assessing output quality on a domain the learner already knows.
-  - Do not special-case the workflow prompts for meta-ethics; the point is to
-    see what the same workflow produces.
-- **Archived previous goal:** machine learning systems / CS249r book
+- **Active goal:** 2D-to-3D roof measurement — Tier 3 (applied engineering &
+  algorithms), domain `roof-measurement`, using **`methods/math-atom-triad.yaml`**
+  with mandatory Anki flashcards (`anki_opt_in: true`).
+  - State lives at `LearningVault/.study/goal.md`, `source.md`, `overview.md`,
+    `plan.md` (**confirmed** and regrouped 2026-12-17 into **5 cohesive
+    territories / 22 atoms**).
+  - Sources: learner-provided briefing at
+    `LearningVault/sources/roof-measurement/syllabus.md` + 30 curated references
+    at `LearningVault/sources/roof-measurement/online-resources.md`.
+  - Domain spec registered at `domain_specs/roof-measurement.yaml` (`default_method:
+    math-atom-triad`, `anki_opt_in: true`, `verifier_preference: [numeric, sympy,
+    exact, rubric]`). Postgres `study_dev` graph updated to 5 territories + 22
+    active `atom` nodes (41 legacy `z2-*` placeholders retired) and
+    `views/roof-measurement/` rendered.
+  - Current slice: **Stage 1 · T1 A1** (`roof-measurement:t1-a1-pinhole-se3-scale`),
+    starting fresh under `math-atom-triad` (old reskinned Tier 3 check
+    `q-7e037691` superseded; earlier inverted front-elevation vs. nadir
+    foreshortening "misconception" flag removed).
+- **Paused previous goal (learner will return soon):** meta-ethics.
+  - Archived from active `.study/` at
+    `LearningVault/.study/archive/2026-12-17-meta-ethics/` (goal, source,
+    overview, plan, queue `q-7c51d9e2` capstone, legacy `keys/`, session-note
+    copy). Original session note remains at
+    `LearningVault/sessions/2026-12-15-metaethics.md`.
+  - Postgres `meta-ethics` domain (concepts/rungs/edges/evidence/items/events)
+    and `views/meta-ethics/` are intact. Resume pointer is in the archive
+    README: T1–T3 validated; T4 `q-4e8b2a6f` scored 🟠 0.80; worked-example
+    `we-t4-001` was presented (disagreement limit/debunking/skeptical regress);
+    capstone `q-7c51d9e2` remains queued; due review for
+    `meta-ethics:t4-arguments-evidence` R2 pending.
+- **Earlier archived goal:** machine learning systems / CS249r book
   (`memory-bandwidth vs compute bottlenecks + INT8/INT4 quantized linear layer`)
-  is in `LearningVault/study/archive/2026-12-15-ml-systems/`:
-  - `goal.md`, `overview.md`, `plan.md`, `map.yaml`, `progress.md`, `source.md`
-  - `keys/diag-001.md` (hidden diagnostic key)
-  - `sessions/2026-12-15-roofline-quant-diagnostic.md`
-  - its source files remain in `LearningVault/sources/cs249r_book/vol1/`.
-- Active meta-ethics state (as of 2026-12-16 03:03): overview confirmed; T1
-  check `check-t1-001` scored 1.00; T2 check `q-6b2e9f41` scored 1.00; T3
-  orientation `orientation-t3-001` + check `q-8f3d2a7c` are in
-  `sessions/2026-12-15-metaethics.md` (T3 check awaiting learner answer); T4
-  orientation `orientation-t4-001` + check `q-4e8b2a6f` are prefetched and
-  ready in `study/queue/`, hidden with key in `study/keys/`. Do not read keys
-  as main agent.
+  was archived previously; its source files remain in
+  `LearningVault/sources/cs249r_book/vol1/` and `views/ml-systems/` remains
+  rendered. (Legacy visible `study/archive/` was removed during vault cleanup.)
 - Workflow update now in effect: **chat is the interface; files are memory.**
-  `/learn` must present the goal reminder, overview, orientation, check, and
-  feedback directly in chat and not require the learner to open a file. Opening a
-  territory generates orientation + first check together (no "tell me when
-  you're ready" wait). After presenting a step, background prefetch the next
-  territory into `study/queue/`; on `/learn`/`/grade`, promote ready queued items
-  only when next needed.
+  `/learn` presents substance directly in chat. For **math & mathy-physics
+  domains (`math-atom-triad`)**, each atom runs: optional **quick refresher**
+  (30–60s) → cold **pre-question** (`pre-check`, never blocks/shames, excluded
+  from FSRS penalties) → **advanced worked example** → fresh math/symbolic
+  **post-question** (`check`, novel operation/formula/concept required; reject
+  look-alike reskins) + mandatory **atomic Anki cards** (`--atomicity atomic
+  --anki-eligible`, pushed after atom completion/batch); after each pair of
+  passed atoms (`> 0.75`), run a cumulative **mixed check** (`mix-check`); only
+  after all atoms in a territory pass (`> 0.75`), run an **integrated Tier 3
+  capstone**.
 
 ## How the prototype works
 
@@ -158,33 +177,35 @@ Run OpenCode from `LearningVault/` and use `/learn` or `/grade`.
   one-way importer (`scripts/import_vault_map.py`), read-only Markdown view
   renderer (`scripts/render_vault_views.py`), PDF→Markdown converter
   (`scripts/ingest_pdf.py`), and AnkiConnect sync bridge (`scripts/sync_anki.py`)
-  are on `main`. Both `ml-systems` and `meta-ethics` maps are loaded in
-  `study_dev` and rendered to `LearningVault/views/`. `blitzstein-hwang-c-1-and-2.pdf`
-  is extracted to `LearningVault/sources/blitzstein-hwang-c-1-and-2.md`.
+  are on `main`. `meta-ethics`, `ml-systems`, and new `roof-measurement` maps
+  are loaded in `study_dev` and rendered to `LearningVault/views/`.
+  `domain_specs/roof-measurement.yaml` (`default_method: math-atom-triad`,
+  `anki_opt_in: true`) and `methods/math-atom-triad.yaml` validate cleanly via
+  `spec_registry.py validate`. `blitzstein-hwang-c-1-and-2.pdf` is extracted to
+  `LearningVault/sources/blitzstein-hwang-c-1-and-2.md`.
 - `LearningVault/` (`/learn`, `/grade`, `AGENTS.md`, `study-planner`,
   `study-writer`, `study-grader`) is wired to `study_db.py`,
-  `render_vault_views.py`, and `scripts/tidy_note.py` (with legacy
-  `.study/keys/` fallback for in-flight pre-Postgres items like `q-8f3d2a7c`
-  and `q-4e8b2a6f`).
+  `fsrs_scheduler.py` (attempt-anchored review timestamps + `pre-check`
+  exclusion), `sync_anki.py`, `render_vault_views.py`, and
+  `scripts/tidy_note.py` (with legacy `.study/keys/` fallback for in-flight
+  pre-Postgres items like `q-8f3d2a7c` and `q-4e8b2a6f`).
 - Obsidian vault cleaned to bare-bones visible folders (`sessions/`,
   `sources/` including `sources/pdfs/`, `views/`, plus `AGENTS.md`); internal
-  study state lives hidden in `.study/`, and dead legacy files (`Learning Systems/`,
-  `study/archive/`, `study/checks/`, `study/map.yaml`, `study/progress.md`)
-  were removed.
-- Retired Pilot 0 engine (`src/kb/`, `src/learnharness/`, `courses/`, legacy
-  `docs/`, and 19 legacy test files) has been removed. Suite: 25 passing tests
-  (+ 2 optional real-`map.yaml` skips) via `uv run --extra dev pytest -q`.
-- `LearningVault/` is ignored by `.gitignore`; its workflow, notes, source
-  copies, and archives are intentionally untracked.
+  study state lives hidden in `.study/`.
+- Full test suite: **39 passing tests** (+ 2 optional legacy-`map.yaml` skips)
+  via `uv run --extra dev pytest -q`.
 
 ## Next steps
 
-1. For the active meta-ethics test: learner answers the T3 check
-   `q-8f3d2a7c` (prefilled blanks 1–5, Crosscut item, Why) in
-   `sessions/2026-12-15-metaethics.md` or in chat, then `/grade`. On passing T3,
-   promote queued T4 orientation + check `q-4e8b2a6f` from `study/queue/` into
-   the session note/chat.
-2. Optional: say "tidy up" or `/tidy` to collapse all prior session-note
-   sections into Obsidian callouts and leave only the newest section open.
+1. For the active `roof-measurement` goal: start **Stage 1 · T1 A1**
+   (`roof-measurement:t1-a1-pinhole-se3-scale`) under `math-atom-triad`
+   (pre-question → advanced worked example → fresh math/symbolic post-question +
+   atomic Anki cards pushed via `sync_anki.py push --domain roof-measurement`),
+   and prefetch the T1 A2 triad into `.study/queue/`. Do not reuse superseded
+   check `q-7e037691`.
+2. When the learner returns to meta-ethics: restore archived state from
+   `LearningVault/.study/archive/2026-12-17-meta-ethics/` into `.study/`
+   (preserving current roof-measurement state somewhere safe), re-check the
+   worked-example understanding, finish T4, and promote capstone `q-7c51d9e2`.
 3. Keep this handoff note updated as goals, workflow files, source files, or
    repo state change.

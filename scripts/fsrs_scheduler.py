@@ -67,6 +67,7 @@ UNPROCESSED_GRADES_SQL = """
 SELECT
     e.id,
     e.occurred_at,
+    COALESCE(att.attempt_at, e.occurred_at) AS review_at,
     e.concept_id,
     e.rung,
     e.score,
@@ -76,6 +77,15 @@ SELECT
 FROM study_events e
 JOIN concepts c ON c.id = e.concept_id
 LEFT JOIN items i ON i.id = e.item_id
+LEFT JOIN LATERAL (
+    SELECT a.occurred_at AS attempt_at
+    FROM study_events a
+    WHERE a.event_type = 'attempt'
+      AND a.item_id = e.item_id
+      AND a.occurred_at <= e.occurred_at
+    ORDER BY a.occurred_at DESC, a.id DESC
+    LIMIT 1
+) att ON e.item_id IS NOT NULL
 LEFT JOIN review_state rs
   ON rs.concept_id = e.concept_id
  AND rs.rung = e.rung
@@ -84,9 +94,10 @@ WHERE e.event_type = 'grade'
   AND e.rung IS NOT NULL
   AND c.status <> 'retired'
   AND (i.atomicity IS NULL OR i.atomicity = 'non_atomic')
+  AND (i.kind IS NULL OR i.kind <> 'pre-check')
   AND (rs.last_event_id IS NULL OR e.id > rs.last_event_id)
   AND (%(domain)s::text IS NULL OR c.domain = %(domain)s)
-ORDER BY e.occurred_at ASC, e.id ASC
+ORDER BY COALESCE(att.attempt_at, e.occurred_at) ASC, e.id ASC
 """
 
 ENCOMPASSING_EDGES_SQL = """
@@ -466,7 +477,7 @@ def sync_reviews(
             status_band=ev["status_band"],
             verdict=ev["verdict"],
         )
-        review_dt: datetime = ev["occurred_at"]
+        review_dt: datetime = ev["review_at"]
         if review_dt.tzinfo is None:
             review_dt = review_dt.replace(tzinfo=timezone.utc)
 

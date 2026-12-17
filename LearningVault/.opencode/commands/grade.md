@@ -5,9 +5,18 @@ description: Grade the pending answer in the current session note
 Run the `/grade` workflow in `AGENTS.md`.
 
 Find the pending check/code item id (plus its canonical `<domain>:<slug>`
-concept id and rung) in the latest session note (or use `$ARGUMENTS`). If I
-answered in chat rather than the note, copy my chat answer into the note's
-answer marker first.
+concept id, rung, and `presented:<ISO-8601>` timestamp if present) in the latest
+session note (or use `$ARGUMENTS`). If I answered in chat rather than the note,
+copy my chat answer into the note's answer marker first.
+
+Log the learner's reply timestamp as `study_agent` before grading (Postgres
+stamps `occurred_at = clock_timestamp()` and computes capped latency ≤ 30m or
+flags `async_gap`; telemetry only, never penalizes relational grades):
+
+```bash
+uv run --project .. python ../scripts/study_db.py --role agent event-add attempt \
+  --concept <domain:slug> --rung <k> --item <item-id> [--presented-at <ISO-8601>]
+```
 
 Launch `study-grader` with the item id, concept id, rung, answer context, and
 the active `domain_spec_id` / `method_id` (from
@@ -32,12 +41,41 @@ After `study-grader` returns:
 - Run `uv run --project .. python ../scripts/tidy_note.py <note-path>` so prior
   sections collapse and only the newest section stays open.
 
-Priority for next action: red > orange > pending > new material. If my answer
-says "I don't know" / "no clue" / nothing, do not immediately create another
-fine question: switch to an orientation or worked-example note at the same or
-coarser level, present it in chat, and stop.
+### Next-step transitions
 
-If a ready next item is in `.study/queue/`, promote it into the session note and
-present it directly in chat. Otherwise generate the next step and kick off a
-background prefetch of the following territory. Keep the reply concise: no
-session recap or summary of completed work.
+- **If `refresher_needed` was returned** (forgotten already-learned
+  prerequisite): give a **quick 30–60s refresher** (5–8 lines max) before
+  continuing.
+- **If the graded item was a `pre-check` (`math-atom-triad`):** never block or
+  shame regardless of score or "I don't know". Immediately promote/present the
+  atom's **advanced worked example** (`worked-example`) and its fresh
+  **post-question** (`check`) — or the worked example followed by the
+  post-question — without re-testing the pre-question.
+- **If the graded item was a `math-atom-triad` `check` (post-question) or
+  `mix-check`:**
+  - **Passed (`score > 0.75`):**
+    1. Push new atomic Anki cards for the domain:
+       `uv run --project .. python ../scripts/sync_anki.py push --domain <domain>`
+       (if AnkiConnect is offline, note the pending card count briefly and do
+       not block study).
+    2. Choose next step:
+       - If this completes a **pair of passed atoms** (atoms 2, 4, …) and no
+         cumulative `mix-check` for this pair has been passed yet → create/
+         present a cumulative **`mix-check`** requiring both/all prior atoms.
+       - Else if **all** atoms in the territory are passed (`> 0.75`) → create/
+         present the **integrated Tier 3 `capstone`** requiring the full chain.
+       - Else → promote or create the **next atom's `pre-check`** and prefetch
+         the following atom triad into `.study/queue/` in the background.
+  - **Not passed (`score <= 0.75`):** address the gap first (quick refresher if
+    a forgotten prereq, or targeted correction / fresh non-reskinned transfer
+    check after repairing the misconception).
+- **For `coarse-first` (non-math domains):** Priority is red > orange > pending
+  > new material. If my answer says "I don't know" / "no clue" / nothing, do not
+  immediately create another fine question: switch to an orientation or
+  worked-example note at the same or coarser level, present it in chat, and
+  stop. Otherwise promote a ready item from `.study/queue/` or generate the next
+  step and prefetch the following territory.
+
+Always enforce the **novelty rule** (reject any look-alike reskin that adds no
+new operation/formula/concept). Keep the reply concise: no session recap or
+summary of completed work.

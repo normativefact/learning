@@ -56,11 +56,28 @@ knowledge-graph spec (ready for the parent to upsert into Postgres via
 
 - Stage 0 is orientation: the one-page overview presented in chat and confirmed
   there. No graded item before it.
-- After confirmation, each territory opens with orientation + its first check
-  together (no "tell me when you're ready" wait). Later stages zoom in one
-  territory at a time and end at the done-when checklist.
+- **For `coarse-first` domains:** After confirmation, each territory opens with
+  orientation + its first check together (no "tell me when you're ready" wait).
+  Later stages zoom in one territory at a time and end at the done-when
+  checklist.
+- **For math & mathy-physics domains (`math-atom-triad`):**
+  - Decompose each territory into an ordered sequence of compact **atoms**
+    (typically 4–6 zoom-2 concepts per territory, each representing a distinct
+    mathematical/algorithmic operation or model).
+  - Plan each atom as a **triad**: (1) cold **pre-question** (placement; never
+    blocks or shames), (2) **advanced worked example** (full derivations,
+    numbers/symbols, units, edge cases, traps, sanity checks), and (3) fresh
+    math/symbolic **post-question** (novel operation/formula/concept; no
+    look-alike reskins), plus mandatory **atomic Anki cards** for every new
+    formula, symbol definition, or label.
+  - Insert a **cumulative mixed check** after each pair of atoms (atoms 1+2,
+    3+4, accumulating across the territory).
+  - Schedule an **integrated Tier 3 capstone** for a territory **only after all
+    atoms in that territory pass (`> 0.75`)**.
+  - Plan **quick refreshers** (30–60s) for any prerequisite the learner already
+    learned and forgot, without derailing into full re-teaching.
 - Explicitly state sections to skip and where the map is `model_only`.
-- Explain what would change the plan (e.g., "no clue" moves to orientation, not
-  another fine question).
+- Explain what would change the plan (e.g., "no clue" moves to orientation/
+  worked-example, not another fine question).
 
 Keep it compact: overview one page; graph spec and plan concise. Cite local files.

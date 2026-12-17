@@ -1,0 +1,12 @@
+id: roof-measurement
+domain: roof-measurement
+title: 2D-to-3D Roof Measurement
+default_method: math-atom-triad
+anki_opt_in: true
+target_rungs: [0, 1, 2, 3, 4]
+verifier_preference:
+  - numeric
+  - sympy
+  - exact
+  - rubric
+notes: Mathy-physics/vision domain; uses math-atom-triad (pre-question -> advanced worked example -> fresh math/symbolic post-question, cumulative pair mixes, integrated Tier 3 capstone after all territory atoms > 0.75) with mandatory Anki atomic cards for formulas, symbols, and labels.

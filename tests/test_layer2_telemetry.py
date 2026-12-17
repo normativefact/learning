@@ -80,13 +80,22 @@ def _run_cli(script: Path, *args: str) -> tuple[int, str]:
 def test_repo_domain_specs_and_methods_validate():
     domains, methods = load_registry()
     assert "coarse-first" in methods
+    assert "math-atom-triad" in methods
     assert "meta-ethics" in domains
     assert "ml-systems" in domains
+    assert "roof-measurement" in domains
 
     resolved = resolve_domain("meta-ethics")
     assert resolved["domain_spec_id"] == "meta-ethics"
     assert resolved["method_id"] == "coarse-first"
     assert resolved["domain_spec"]["anki_opt_in"] is False
+
+    roof = resolve_domain("roof-measurement")
+    assert roof["domain_spec_id"] == "roof-measurement"
+    assert roof["method_id"] == "math-atom-triad"
+    assert roof["domain_spec"]["anki_opt_in"] is True
+    assert roof["effective_defaults"]["atom_pass_threshold"] == 0.75
+    assert roof["effective_defaults"]["anki_mandatory"] is True
 
     code, out = _run_cli(SPEC_CLI, "validate")
     assert code == 0

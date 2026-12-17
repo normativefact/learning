@@ -1,130 +1,104 @@
-# Meta-ethics: the status, meaning, and justification of moral claims
+# 2D-to-3D Roof Measurement: from photographs to metric roof takeoffs
 
-Status: confirmed 2026-12-15
-Confirmed: yes
-Goal: `study/goal.md`
+Status: confirmed 2026-12-17 (regrouped 2026-12-17 into 5 territories / 22 atoms under `math-atom-triad`)
+Confirmed: yes (learner confirmed 5-territory / 22-atom learning regrouping + `math-atom-triad` with mandatory Anki flashcards and quick refreshers)
+Created: 2026-12-17
+Goal: `.study/goal.md`
+Source: `sources/roof-measurement/syllabus.md`, `sources/roof-measurement/online-resources.md`
+Domain spec: `domain_specs/roof-measurement.yaml` (`method: math-atom-triad`, `anki_opt_in: true`)
 
-Learner familiarity recorded at confirmation: cognitivism/non-cognitivism
-(briefly), some realism and anti-realism, is/ought gap, naturalistic fallacy;
-vague on the open question argument and disagreement. T1 field frame not marked
-familiar. No request to expand the relativism gap.
+**The goal in one line:** Master the full 2D-to-3D roof measurement pipeline at
+**Tier 3 (applied engineering & algorithms)** across **5 territories (22
+mathematical/algorithmic atoms)** so you can derive and execute the pipeline
+from calibrated camera rays to watertight piecewise-planar roof origami and
+error-bounded contractor takeoffs—and prove where accuracy and observability stop.
 
-**The goal in one line:** Be able to say what kind of question a moral claim
-raises, place the main positions on the axes those questions define, and
-reconstruct the central arguments well enough to explain the landscape without
-the sources.
+**Learning contract (`math-atom-triad`):**
+- Work **atom by atom** within each territory:
+  1. **Quick refresher** (30–60s, 5–8 lines max) whenever an already-learned prerequisite needs a fast memory jog.
+  2. **Pre-question** (`pre-check`): cold placement attempt (never blocks or shames; excluded from FSRS penalties).
+  3. **Advanced worked example** (`worked-example`): high-information, step-by-step with worked numbers/symbols, explicit coordinate frames & sign checks, derivations/"why this step", assumptions, units, sanity checks, edge cases/traps, and "what would change if…" (no hidden graded question inside).
+  4. **Post-question** (`check`): fresh transfer requiring real math/symbolic work and at least one novel operation/formula/concept not in any prior check (reject look-alike reskins), plus **mandatory atomic Anki flashcards** (`--atomicity atomic --anki-eligible`) pushed after atom completion/batch.
+- After each **pair of passed atoms (`> 0.75`)**, run a cumulative **mixed check (`mix-check`)**.
+- Only after **all** atoms in a territory pass (`> 0.75`), run an **integrated Tier 3 capstone (`capstone`)** genuinely requiring the full chain.
 
-## The four coarse territories
+## The five optimal territories (22 atoms)
 
-### T1 · Field frame — what meta-ethics is and which questions it separates
+### T1 · Single-View Projective Geometry & Monocular Limits *(5 atoms)*
 
-- **R0 gist:** Meta-ethics asks about the status, meaning, and justification of
-  moral thought and talk, rather than telling us what is right or wrong.
-- **R1 intuition:** A single moral claim can prompt four different questions:
-  what does it *mean* (semantics), is there a *fact* of the matter
-  (metaphysics), can we *know* it (epistemology), and what *moves* us to act on
-  it (psychology). Keeping these apart stops disagreements from being run
-  together. It also marks the boundary with normative and applied ethics.
-  *(Sources: `sources/philosophy/sep-metaethics.md` §1 L9–19, §5–6 L79–121;
-  `sep-moral-realism.md` §3–6 L53–151.)*
-- **Why it matters:** Directly serves done-when 1 and is the grid the capstone
-  analysis (done-when 4) must use.
+- **R0 gist:** A calibrated camera maps 3D points to 2D rays via projective algebra; one view leaves depth and absolute scale unidentifiable without a coplanar metric anchor.
+- **R1 intuition:** Intrinsics $\mathbf{K}$, extrinsics $[\mathbf{R}\mid\mathbf{t}] \in SE(3)$, and lens undistortion turn pixels into clean rays. Vanishing points recover scene orientation, and planar homographies rectify flat facades—yet projection is invariant to global scaling $(\lambda\mathbf{X}, \lambda\mathbf{t})$, foreshortening depends explicitly on $|\mathbf{n}\cdot\mathbf{v}|$, and occluded surfaces contribute zero photons.
+- **Atoms:**
+  - **A1:** Pinhole projection, $SE(3)$, back-projected rays & scale invariance ($\tilde{\mathbf{x}} \sim \mathbf{K}[\mathbf{R}\mid\mathbf{t}]\tilde{\mathbf{X}}$).
+  - **A2:** Radial/tangential lens distortion, Zhang's checkerboard calibration & undistortion.
+  - *Mix 1 (A1+A2).*
+  - **A3:** Vanishing points ($\mathbf{v} \sim \mathbf{K}\mathbf{R}\mathbf{d}$), horizon ($\mathbf{l}_\infty = \mathbf{v}_1 \times \mathbf{v}_2$), Manhattan orientation & LSD/VP clustering.
+  - **A4:** Planar homography ($\mathbf{x}' \sim \mathbf{H}\mathbf{x}$, 4-point DLT), facade rectification & off-plane/recessed anchor bias.
+  - *Mix 2 (A1–A4).*
+  - **A5:** Foreshortening ($A_{\text{proj}} \approx \frac{f^2}{Z^2}A_{\text{true}}|\mathbf{n}\cdot\mathbf{v}|$, front-elevation vs. nadir views) & single-view identifiability vs. hard occlusion.
+- **Why it matters:** Done-when 1; establishes exact camera algebra and monocular limits before multi-view geometry.
 
-### T2 · Realism axis — is there a stance-independent moral fact, and what kind?
+### T2 · Two-View Geometry, Correspondence & Robust Estimation *(4 atoms)*
 
-- **R0 gist:** Meta-ethical positions differ over whether there are
-  stance-independent moral facts and, if so, what sort of thing they are.
-- **R1 intuition:** Realism says moral facts exist independently of anyone's
-  attitudes; naturalism identifies them with natural facts, non-naturalism
-  says they are irreducible, and error theory says realism's *semantics* is
-  right but its *metaphysics* is false (moral claims are truth-apt but
-  systematically untrue). Relativism denies stance-independence in a different
-  way. So these are not rungs on one ladder but different answers about what
-  exists and what grounds it. *(Sources: `sep-metaethics.md` §3 L33–45;
-  `sep-moral-realism.md` §3 L53–87, §6 L129–153;
-  `sep-naturalism-moral.md` §1 L9–57; `sep-moral-non-naturalism.md` §1–3
-  L9–47; `sep-skepticism-moral.md` §1 L9–93.)*
-- **Why it matters:** Done-when 2 requires mapping naturalism, non-naturalism,
-  error theory, and relativism; done-when 4 requires saying what each says
-  about a claim's status.
+- **R0 gist:** Overlapping views turn parallax into 3D depth by pairing epipolar algebra with robust outlier rejection (RANSAC) and triangulation.
+- **R1 intuition:** Epipolar geometry ($\mathbf{E} = [\mathbf{t}]_\times\mathbf{R}$, $\mathbf{F}$) constrains where a point in image 1 can appear in image 2. Real roof images contain severe outliers (repeated shingles, wet glare), so learned/classical matchers are paired with RANSAC (`5-pt`/`8-pt`), DLT triangulation (whose depth error scales as $\sigma_Z \propto Z^2/(fB)$), and incremental SfM (COLMAP) up to one unknown global scale.
+- **Atoms:**
+  - **A1:** Epipolar geometry ($\mathbf{E}, \mathbf{F}$, $\mathbf{x}'^T\mathbf{F}\mathbf{x}=0$, SVD pose recovery & cheirality).
+  - **A2:** Feature matching (SIFT vs. SuperPoint+LightGlue) & RANSAC robust estimation (Sampson distance, $N = \frac{\log(1-p)}{\log(1-w^s)}$, 5-pt vs. 8-pt).
+  - *Mix 1 (A1+A2).*
+  - **A3:** Linear triangulation (DLT) & parallax depth sensitivity ($\sigma_Z \propto Z^2/(fB)$).
+  - **A4:** Incremental SfM (COLMAP loop, PnP registration, gauge/scale freedom, glossy/repeated-texture failure modes).
+  - *Mix 2 (A1–A4).*
+- **Why it matters:** Done-when 2; pairs epipolar algebra directly with RANSAC outlier rejection where it has immediate geometric meaning.
 
-### T3 · Cognitivism axis — do moral claims express beliefs or attitudes?
+### T3 · Global Nonlinear Optimization, Densification & Uncertainty *(5 atoms)*
 
-- **R0 gist:** Cognitivism says moral statements express truth-apt beliefs;
-  non-cognitivism says they express non-cognitive attitudes or commitments.
-- **R1 intuition:** This axis is about moral *semantics* and *psychology*
-  (whether moral thought is belief-like and whether moral judgments are
-  truth-apt), not primarily about whether moral facts exist. Emotivism,
-  prescriptivism, and expressivism/quasi-realism are successive
-  non-cognitivist strategies; internalism adds a claim about how moral
-  judgment connects to motivation. Because the axes cross-cut, error theory is
-  cognitivist in semantics while anti-realist in metaphysics. *(Sources:
-  `sep-metaethics.md` §4 L47–77; `sep-moral-cognitivism.md` §1 L9–27, §2
-  L29–95, §3 L97–163; `sep-moral-realism.md` §4 L89–105, §6 L129–149.)*
-- **Why it matters:** Done-when 2 names expressivism explicitly; done-when 3
-  and 4 require distinguishing semantic and psychological questions.
+- **R0 gist:** Nonlinear least squares on manifolds jointly refines all cameras and 3D points, locks metric scale via sensor residuals, densifies the surface, and propagates Jacobian covariance.
+- **R1 intuition:** Gauss–Newton/Levenberg–Marquardt with robust losses and Schur-complement sparse bundle adjustment pull noisy SfM estimates rigid. Adding GPS/RTK, IMU/VIO, LiDAR, or known-dimension residuals locks metric scale. Multi-View Stereo densifies the surface (contrasted with NeRF/3DGS error tails), and the *same* Jacobian $\mathbf{J}$ propagates 3D uncertainty via $\Sigma_{\mathbf{y}} = \mathbf{J}\Sigma_{\mathbf{x}}\mathbf{J}^T$.
+- **Atoms:**
+  - **A1:** Nonlinear least squares (Gauss–Newton, Levenberg–Marquardt, Jacobian $\mathbf{J}$, Huber/Cauchy robust kernels).
+  - **A2:** Sparse Bundle Adjustment (reprojection objective, $SE(3)$ tangent perturbations, Schur complement speedup).
+  - *Mix 1 (A1+A2).*
+  - **A3:** Metric scale locking & sensor fusion (RTK/GPS, VIO/IMU, LiDAR, known anchors as weighted factor-graph residuals).
+  - **A4:** Dense surface recovery trade-offs (MVS photometric consistency vs. NeRF/3DGS plausible-but-unbounded tails).
+  - *Mix 2 (A1–A4).*
+  - **A5:** First-order Jacobian uncertainty propagation ($\Sigma_{\mathbf{y}} = \mathbf{J}\Sigma_{\mathbf{x}}\mathbf{J}^T$ from vertices to normals/pitch/area).
+- **Why it matters:** Done-when 3; keeps all continuous optimization and Jacobian covariance machinery together while it is fresh.
 
-### T4 · Arguments and evidence — how positions are tested
+### T4 · Semantic Parsing & Piecewise-Planar Roof Origami *(4 atoms)*
 
-- **R0 gist:** Meta-ethical positions are held up by a core set of arguments
-  about meaning, existence, knowledge, and motivation.
-- **R1 intuition:** The main arguments — is/ought gap, naturalistic fallacy
-  and open question, disagreement, debunking, motivational internalism, and
-  skeptical regress — each put pressure on particular answers and each has
-  replies. Skepticism is best treated as a pressure test: it separates
-  truth-aptness, truth-value, error theory, knowledge, justification, and
-  practical skepticism, rather than as one more position. *(Sources:
-  `sep-metaethics.md` §4 L47–77, §5 L79–103;
-  `sep-moral-non-naturalism.md` §1–2 L9–33; `sep-naturalism-moral.md` §4.1
-  L169–183; `sep-moral-realism.md` §1 L9–33, §2 L35–51, §5 L107–127;
-  `sep-skepticism-moral.md` §3 L107–251; `sep-moral-epistemology.md` §1–4
-  L9–155.)*
-- **Why it matters:** Done-when 3 requires explaining at least three in one's
-  own words and saying what each does and does not establish.
+- **R0 gist:** Classify the 3D scene and convert noisy meshes/point clouds into crisp intersecting planes and a watertight polyhedral roof wireframe.
+- **R1 intuition:** 2D/3D semantic segmentation (Mask2Former/SAM) separates roof facets from trees, chimneys, and walls. Each facet is fitted with 3D RANSAC + orthogonal PCA/SVD regression ($\mathbf{n}^T\mathbf{X}+d=0$), adjacent planes are intersected for exact 3D ridges/valleys/rakes/eaves, and PolyFit (binary ILP over candidate faces) enforces watertight manifold topology and architectural constraints.
+- **Atoms:**
+  - **A1:** Semantic & instance parsing (Mask2Former/SAM 2D→3D label projection, tree/occlusion filtering, mask-bleed area bias).
+  - **A2:** 3D plane parameterization & fitting ($\mathbf{n}^T\mathbf{X}+d=0$, 3D RANSAC + orthogonal PCA/SVD regression vs. biased vertical LS).
+  - *Mix 1 (A1+A2).*
+  - **A3:** Plane–plane intersections & roof topology graphs (3D crease lines, half-edge meshes, straight skeleton, architectural constraints).
+  - **A4:** Watertight polyhedral selection (PolyFit binary ILP objective/manifold constraints & non-planar/occluded failure modes).
+  - *Mix 2 (A1–A4).*
+- **Why it matters:** Done-when 4; keeps all discrete/planar geometry and combinatorial topology cleanly separated from continuous BA.
+
+### T5 · Metric Takeoffs, Error Budgets & Acquisition Design *(4 atoms)*
+
+- **R0 gist:** Convert watertight roof facets into contractor-grade quantities (squares, pitch, linear edges, waste) with quantitative error bounds and defensible acquisition choices.
+- **R1 intuition:** Facet normals give pitch $\theta = \arccos(\mathbf{n}\cdot\hat{\mathbf{z}})$ and sloped area $A_{\text{true}} = A_{\text{horiz}}/\cos\theta$. Half-edge classification prices ridges, hips, valleys, rakes, eaves, and flashing plus cut-up waste (8–10% vs. 15–18%). T3's Jacobian propagation quantifies pitch-error sensitivity ($\partial A/\partial\theta$) against contractor tolerances, separating measurable confidence intervals from hard occlusion, scale, and sub-surface limits.
+- **Atoms:**
+  - **A1:** Facet metrology (pitch from normal, rise/run, sloped area $A_{\text{horiz}}\sqrt{1+(\text{rise}/\text{run})^2}$, roofing squares).
+  - **A2:** Linear edge takeoffs, waste heuristics & CAD→BOM (dihedral/adjacency edge classification, 8–10% vs. 15–18% waste).
+  - *Mix 1 (A1+A2).*
+  - **A3:** Error budgets & occluded-zone bounds ($\partial A/\partial\theta$, tolerance checks ~0.75" edge / 1–2% area, statistical vs. unobservable bounds).
+  - **A4:** Acquisition design & feasibility taxonomy (aerial/RTK vs. ground multi-view vs. single-view; solved vs. hard-frontier vs. fundamentally unsolvable).
+  - *Mix 2 (A1–A4).*
+- **Why it matters:** Done-when 5–6 and the final integrated capstone; ties every upstream mathematical choice to real-world accuracy, cost, and trust.
 
 ## How the territories fit
 
-T1 supplies the four-question grid. T2 and T3 are **cross-cutting axes**, not
-a sequence: one can be a realist or anti-realist about either semantic picture,
-and error theory is the clearest reminder that "cognitivist" does not mean
-"realist." T4 is the argument engine that spans both axes and supplies the
-pressure points that distinguish positions. Read order is T1 → T2 → T3 → T4,
-but T4 items can be pulled forward when they clarify an axis.
-
-## Capstone ladder
-
-1. Use the T1 grid to separate **meta / normative / applied** and the
-   **semantic / metaphysical / epistemological / psychological** questions
-   (done-when 1).
-2. Place the main positions on the T2 and T3 axes and note at least one
-   cross-cutting case, e.g., error theory (done-when 2).
-3. Reconstruct at least three core arguments and state what each does and does
-   not show (done-when 3).
-4. Analyze one short moral claim from several perspectives, separating the four
-   question types (done-when 4).
-5. Give a short whiteboard explanation of the landscape and central arguments
-   without reopening the sources (done-when 5) — the cutoff.
+- **Main chain:** T1 → T2 → T3 → T4 → T5 (each territory requires the prior territory at R2).
+- **Observability woven throughout:** scale invariance (T1 A1/A5) → parallax/$B/Z$ collapse (T2 A3) → gauge locking (T3 A3) → occluded-facet topology (T4 A4) → full acquisition & error-budget synthesis (T5 A3–A4).
+- **Quick prerequisite refreshers (30–60s when needed):** skew-symmetric cross product $[\mathbf{t}]_\times$ & $\mathbf{p}_1\times\mathbf{p}_2$ (before T1 A3/T2 A1); SVD nullspace $\min\|\mathbf{A}\mathbf{x}\|$ (before T1 A4/T2 A3/T4 A2); first-order multivariable Taylor expansion (before T3 A1/A5).
 
 ## Out of scope / skipped
 
-- Normative and applied ethics beyond brief examples; history of ethics;
-  religious moral theology.
-- Detailed contemporary debates unless needed to place a position on the map.
-- `sep-metaethics.md` §7 (freedom/responsibility) and §8 (principles and
-  particular judgments), and cover-to-cover reading of any SEP entry.
-- Settling which substantive position is correct; the sources present burdens
-  and replies, not a verdict.
-- **Gaps to flag, not overclaim:** relativism coverage is thin locally
-  (`sep-moral-epistemology.md` §1 L21–25), and boundary terms like "realism,"
-  "non-cognitivism," and "naturalism" are contested/stipulative. These are
-  map-level placements unless the learner asks to go deeper.
-
-## How to check this picture
-
-Please reply with: (a) **confirm** if the four-territory picture and ladder
-look right; (b) **correct** anything that does not match what you want to
-understand; (c) **mark familiar** any territory, term, or argument you already
-know well (we will skip its orientation). Also say if you want any gap area
-(e.g., relativism) treated more deeply than the map-level placement above. No
-graded question yet — we will not start checks until you have confirmed or
-corrected this picture.
+- Full Tier 4 derivations/proofs (projective space axioms, Lie-algebra exponential derivations, full covariance derivations) unless needed just-in-time for a Tier 3 algorithm or explicitly asked.
+- Photorealistic material-swap rendering implementation, catalog SKU embedding, vendor sales/pricing internals, and production multi-GPU SfM deployment.
+- Treating the two single-viewpoint briefing photos as stereo evidence (and note they are not stored in the vault).

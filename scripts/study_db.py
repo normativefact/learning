@@ -12,11 +12,14 @@ import argparse
 import json
 import os
 import sys
+from datetime import datetime, timezone
 from typing import Any
 
 import psycopg
 from psycopg.conninfo import make_conninfo
 from psycopg.rows import dict_row
+
+ASYNC_GAP_THRESHOLD_MS = 30 * 60 * 1000  # > 30 min treated as async gap, not struggle latency
 
 ROLE_MAP = {
     "agent": "study_agent",
@@ -265,7 +268,22 @@ def _cmd_item_get(conn: psycopg.Connection, args: argparse.Namespace) -> Any:
 
 
 def _cmd_event_add(conn: psycopg.Connection, args: argparse.Namespace) -> Any:
-    payload = _parse_json_object(args.payload, "--payload")
+    payload_dict = json.loads(_parse_json_object(args.payload, "--payload"))
+    latency_ms = args.latency_ms
+    if args.presented_at:
+        presented_dt = datetime.fromisoformat(args.presented_at)
+        if presented_dt.tzinfo is None:
+            presented_dt = presented_dt.replace(tzinfo=timezone.utc)
+        now_utc = datetime.now(timezone.utc)
+        delta_ms = int((now_utc - presented_dt).total_seconds() * 1000)
+        payload_dict["presented_at"] = presented_dt.isoformat()
+        if latency_ms is None:
+            if 0 <= delta_ms <= ASYNC_GAP_THRESHOLD_MS:
+                latency_ms = delta_ms
+            elif delta_ms > ASYNC_GAP_THRESHOLD_MS:
+                payload_dict["async_gap"] = True
+                payload_dict["elapsed_s"] = round(delta_ms / 1000.0, 1)
+    payload = json.dumps(payload_dict)
     return conn.execute(
         """
         INSERT INTO study_events
@@ -277,7 +295,7 @@ def _cmd_event_add(conn: psycopg.Connection, args: argparse.Namespace) -> Any:
         (
             args.event_type, args.concept, args.rung, args.item, args.goal,
             args.domain_spec, args.method, args.score, args.verdict,
-            args.status_band, args.latency_ms, args.idempotency_key, payload,
+            args.status_band, latency_ms, args.idempotency_key, payload,
         ),
     ).fetchone()
 
@@ -451,6 +469,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--verdict")
     p.add_argument("--status-band")
     p.add_argument("--latency-ms", type=int)
+    p.add_argument("--presented-at", help="ISO-8601 timestamp when item was presented (computes capped latency_ms or flags async_gap)")
     p.add_argument("--idempotency-key")
     p.add_argument("--payload", default="{}")
     p.set_defaults(func=_cmd_event_add)

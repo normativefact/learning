@@ -46,6 +46,8 @@ environment:
   `uv run --project .. python ../scripts/spec_registry.py resolve <domain>`
 - **Sync background FSRS review state after grades (`study_scheduler`):**
   `uv run --project .. python ../scripts/fsrs_scheduler.py sync`
+- **Push atomic Anki flashcards after atom completion or batch (`study_sync`; mandatory for math & mathy-physics domains):**
+  `uv run --project .. python ../scripts/sync_anki.py push --domain <domain>`
 - **Refresh read-only Obsidian views (`views/`):**
   `uv run --project .. python ../scripts/render_vault_views.py --out views`
 - **`study-writer` only:** `uv run --project .. python ../scripts/study_db.py --role writer ...`
@@ -127,16 +129,29 @@ Vault files:
     with reasoning**, **edge-case solving**, or a **comparison / contrasting
     case** (mechanisms, preserves/omits boundaries). Never schedule re-read
     reviewing or passive recall drills.
-13. **Strict Anki (atomic) vs. Postgres (relational) boundary:**
-    - **Anki (`atomic`):** Arbitrary labels, tip-of-the-tongue definitions,
-      symbol meanings, syntax, specific formulas. High-frequency, tiny 5-second
-      cards under standard FSRS (`0.85–0.90` desired retention).
+13. **Strict Anki (atomic) vs. Postgres (relational) boundary — Anki is mandatory for math & mathy-physics:**
+    - **Anki (`atomic`, `--anki-eligible`):** Arbitrary labels, tip-of-the-tongue
+      definitions, symbol meanings, syntax, and specific formulas. High-frequency,
+      tiny 5-second cards under standard FSRS (`0.85–0.90` desired retention).
+      **For all math and mathy-physics domains, Anki is mandatory (`anki_opt_in:
+      true`):** `study-writer` must extract every new formula, symbol definition,
+      and label per atom into separate atomic items, and the parent runs
+      `sync_anki.py push --domain <domain>` after atom completion or batch.
     - **Postgres (`non_atomic` / relational):** Dependencies, mechanisms,
-      preserves/omits boundaries, contrasting cases, multi-step problem types.
-      Low-frequency, top-down synthesis checks under FIRe-on-FSRS (`0.70–0.80`
-      desired retention, higher initial stability, fractional credit
-      propagation, and aggressive subsumption).
-14. **Stop at the cutoff.** When every done-when item in `.study/goal.md` is true,
+      preserves/omits boundaries, contrasting cases, and multi-step problem
+      types. Low-frequency, top-down synthesis checks under FIRe-on-FSRS
+      (`0.70–0.80` desired retention, higher initial stability, fractional
+      credit propagation, and aggressive subsumption).
+14. **Novelty & anti-reskin rule:** Every check (`check`, `mix-check`,
+    `capstone`) must require **at least one operation, formula, or concept not
+    present in any prior check**. Explicitly reject look-alike reskins (e.g.,
+    reusing a Tier 1–2 single-view audit scenario for Tier 3).
+15. **Quick refreshers for forgotten prerequisites:** When the learner already
+    learned a prerequisite and forgot it (detected via `prereq-floor`, self-report,
+    or `study-grader`'s `refresher_needed`), deliver a **genuinely quick**
+    (30–60s, 5–8 lines max) `refresher` — core hook, 2-line concrete plug-in,
+    and 1 trap — then immediately continue without derailing or shaming.
+16. **Stop at the cutoff.** When every done-when item in `.study/goal.md` is true,
     say so, stop assigning work, and optionally freeze the finished domain in
     the scheduler (`fsrs_scheduler.py set-lifecycle --domain <domain> --state dormant`).
 
@@ -152,38 +167,54 @@ Vault files:
 3. If the goal is vague or missing: clarify conversationally in chat, propose a
    goal/done-when draft, wait for correction, then write `.study/goal.md`.
 4. If `.study/overview.md` is missing or goal changed: launch `study-scout` and
-   `study-planner` to build the overview, a hierarchical map, and a coarse-first
-   plan. Persist the concepts (`<domain>:<slug>`), rungs, edges (including
+   `study-planner` to build the overview, a hierarchical map, and a plan.
+   Persist the concepts (`<domain>:<slug>`), rungs, edges (including
    `requires` prerequisite floors with `--from-rung` and `--to-rung`), and
    evidence into Postgres via `study_db.py --role agent`, refresh `views/` via
    `render_vault_views.py --out views`, write `.study/overview.md` and
    `.study/plan.md`, then **present a compact but substantive overview in chat**
    and ask confirm/correct there. Stop only for that confirmation.
 5. Once the overview is confirmed:
-   - Check `due-reviews` first (after unresolved red/orange items): if any
-     `active` relational `(concept_id, rung)` is overdue, surface a short
-     top-down synthesis re-check (prediction with reasoning, edge case, or
-     contrasting comparison — never a re-read or passive recall) for the top
+   - Check `due-reviews` first (after unresolved red/orange items — never count
+     a cold `pre-check` as a blocking failure): if any `active` relational
+     `(concept_id, rung)` is overdue, surface a short top-down synthesis
+     re-check (prediction with reasoning, edge case, contrasting comparison, or
+     symbolic/numeric transfer — never a re-read or passive recall) for the top
      due item (highest-level encompassing node first so passing it clears
-     encompassed children via FIRe) before introducing a brand-new territory.
+     encompassed children via FIRe) before introducing a brand-new territory/atom.
    - Run `study_db.py --role agent prereq-floor <concept-id> --rung <k>` for the
-     territory you are about to open; if an unvalidated or external prerequisite
-     floor blocks it, address or confirm that floor first.
+     territory/atom you are about to open; if an already-learned prerequisite
+     was forgotten, deliver a **quick refresher** (30–60s, 5–8 lines max)
+     before continuing.
    - Run the recovery check: scan `.study/queue/` for a ready item for the
-     current/next territory; ignore `.tmp-*` files and any item already in a
+     current/next step; ignore `.tmp-*` files and any item already in a
      session note (remove the duplicate queue copy).
-   - If a ready queued item exists for the next step, promote it: append it to
-     the session note (unless already there), present it in chat, and remove it
-     from `.study/queue/` after the note write succeeds.
-   - Otherwise, if opening a new territory, generate **orientation + first
-     check together** via `study-writer` (passing the canonical `<domain>:<slug>`
-     concept id and target rung `0..4`), append both to the session note, and
-     present both in chat. `study-writer` persists the item + hidden key in
-     Postgres (`--role writer`); never read the key.
-   - After presenting the current step, start a background prefetch of the next
-     territory's orientation + first check into `.study/queue/` if not already
-     queued. Do not wait for it before replying to the learner; do not show
-     queued material.
+   - **If `method_id == math-atom-triad` (all math & mathy-physics domains):**
+     Work **atom by atom** within the territory:
+     1. **Pre-question (`pre-check`):** learner attempts first (cold/placement;
+        never blocks or shames). Even "I don't know" advances straight to step 2.
+     2. **Advanced worked example (`worked-example`):** high-information,
+        step-by-step walkthrough (worked numbers/symbols, derivations,
+        assumptions, units, sanity checks, edge cases, common traps, "why this
+        step", and "what would change if…"; no hidden graded question inside).
+     3. **Post-question (`check`):** fresh transfer check requiring actual math/
+        symbolic work and passing the **novelty rule** (reject look-alike
+        reskins). `study-writer` also extracts every new formula/symbol/label
+        into separate **atomic Anki cards** (`--atomicity atomic --anki-eligible`).
+     - After each pair of passed atoms (`> 0.75`), run a cumulative **mixed
+       question (`mix-check`)** requiring both (and accumulating across the
+       territory).
+     - Only after **all** atoms in the territory pass (`> 0.75`), run an
+       **integrated Tier 3 capstone (`capstone`)** genuinely requiring the full
+       chain.
+     - Prefetch the next atom triad (`pre-check`, `worked-example`, `check` +
+       atomic Anki cards) into `.study/queue/` in the background; never show
+       queued material yet.
+   - **If `method_id == coarse-first` (non-math conceptual domains):**
+     - Promote ready queued items first; otherwise open the territory with
+       **orientation + first check together** via `study-writer`, append both to
+       the session note, present both in chat, and prefetch the next territory
+       pair into `.study/queue/`.
 6. Give the learner one action. Do not generate the next check until the current
    one is graded.
 
@@ -194,11 +225,12 @@ until promoted. Each queue file starts with YAML frontmatter:
 
 ```yaml
 ---
-id: q-abc12345
-kind: check            # orientation | worked-example | check | code
-territory: T2
+id: pre-abc12345
+kind: pre-check        # orientation | refresher | pre-check | worked-example | check | mix-check | capstone | code
+territory: T1
+atom: A2               # optional; used in math-atom-triad
 status: ready          # only complete, ready files are eligible
-created_at: 2026-12-15 21:40
+created_at: 2026-12-17 09:00
 sources: ["sources/..."]
 ---
 ```
@@ -265,7 +297,7 @@ orange means targeted review/reinforcement first.
 # Session YYYY-MM-DD · <goal slug>
 
 ## HH:MM · <kind> · <concept/territory>
-<!-- item:<item-id> kind:<kind> -->
+<!-- item:<item-id> kind:<kind> presented:<ISO-8601> -->
 
 <orientation/worked-example: local map, explanation, no answer marker>
 
@@ -279,34 +311,60 @@ orange means targeted review/reinforcement first.
 
 ```
 
-Kinds: `orientation`, `worked-example`, `check`, `code`. Only `check` and `code`
-require an answer marker. The lines after the marker must mirror the question's
-labels (`A1:` / `B(a):` or `1:` / `2:` / …), with one slot per expected answer,
-so the learner only has to fill in the blanks.
+Kinds: `orientation`, `refresher`, `pre-check`, `worked-example`, `check`,
+`mix-check`, `capstone`, `code`. Answer-bearing kinds (`pre-check`, `check`,
+`mix-check`, `capstone`, `code`) require an answer marker. The lines after the
+marker must mirror the question's labels (`A1:` / `B(a):` or `1:` / `2:` / …),
+with one slot per expected answer, so the learner only has to fill in the blanks.
 
 ## `/grade` workflow
 
-1. Find the pending check/code item id (and its canonical concept id + rung)
-   from the latest session note (or `$ARGUMENTS`). If the learner answered in
-   chat, write their answer into the note's answer marker first.
-2. Launch `study-grader` with the item id, concept id, rung, note/answer,
+1. Find the pending check/code item id (plus its canonical concept id, rung,
+   and `presented:<ISO-8601>` timestamp if recorded in the item comment) from
+   the latest session note (or `$ARGUMENTS`). If the learner answered in chat,
+   write their answer into the note's answer marker first.
+2. Before grading, log an `attempt` event as `study_agent` so Postgres stamps
+   the exact reply time (`clock_timestamp()`) and computes capped latency (≤ 30m
+   recorded in `latency_ms`; > 30m flagged `async_gap` — telemetry only, never
+   penalizes relational grades):
+   `uv run --project .. python ../scripts/study_db.py --role agent event-add attempt --concept <id> --rung <k> --item <item-id> [--presented-at <ISO-8601>]`
+3. Launch `study-grader` with the item id, concept id, rung, note/answer,
    goal context, and active `domain_spec_id` / `method_id` (from
    `spec_registry.py resolve <domain>`, if registered). It fetches the hidden
    key from Postgres via `study_db.py --role grader item-get <item-id> --with-key`
    (falling back to `.study/keys/<item-id>.md` only for legacy pre-Postgres
    items) and logs the grade event via `--role grader event-add grade ...` with
    `--domain-spec` and `--method`.
-3. Write feedback into the note without revealing the reference solution;
+4. Write feedback into the note without revealing the reference solution;
    update concept/rung status or evidence in Postgres (`--role agent`) if
-   evidence changed; sync FSRS via `../scripts/fsrs_scheduler.py sync`; refresh
-   `views/` with `render_vault_views.py --out views`; run
-   `../scripts/tidy_note.py`.
-4. Reply in chat with result + one next action.
-5. If the answer was "I don't know" / "no clue", do **not** create another fine
-   question: write an orientation/worked-example note at the same or coarser
-   level, present it in chat, and stop.
-6. If a ready queued next item exists, promote and present it in chat; otherwise
-   generate the next step and prefetch the following territory in the background.
+   evidence changed; sync FSRS via `../scripts/fsrs_scheduler.py sync` (note:
+   cold `pre-check` items are excluded from FSRS penalties); refresh `views/`
+   with `render_vault_views.py --out views`; run `../scripts/tidy_note.py`.
+5. Choose the next step based on active `method_id`:
+   - **If `refresher_needed` is set:** give a quick 30–60s `refresher` (5–8
+     lines max) before continuing.
+   - **In `math-atom-triad`:**
+     - Graded `pre-check` → never block or shame; advance straight to the atom's
+       **advanced worked example** (`worked-example`) + fresh math/symbolic
+       **post-question** (`check`).
+     - Graded `check` / `mix-check` with **`score > 0.75`**:
+       1. Run `uv run --project .. python ../scripts/sync_anki.py push --domain <domain>`
+          to push extracted atomic flashcards (if AnkiConnect is unreachable,
+          note pending count briefly without blocking).
+       2. After each **pair of passed atoms** (2, 4, …), create/present a
+          cumulative **`mix-check`** requiring both/all prior atoms.
+       3. Once **all** atoms in the territory pass (`> 0.75`), create/present
+          the **integrated Tier 3 `capstone`**.
+       4. Otherwise promote/create the **next atom** (`pre-check`) and prefetch
+          the following atom triad into `.study/queue/`.
+     - Graded `check` / `mix-check` with **`score <= 0.75`** → repair the gap
+       (quick refresher if forgotten prereq, or targeted correction + fresh
+       non-reskinned transfer check).
+   - **In `coarse-first`:** if the answer was "I don't know" / "no clue", write
+     an orientation/worked-example note at the same or coarser level and stop;
+     otherwise promote a ready queued item or generate the next step and
+     prefetch the following territory in the background.
+6. Reply in chat with concise feedback + one next action.
 
 ## Teaching style
 
@@ -328,8 +386,11 @@ Use OpenCode subagents by name:
 
 - `study-scout` — read-only source scouting, coarse territories and citations.
 - `study-planner` — read-only provisional overview, hierarchical map, plan.
-- `study-writer` — writes one item/pair and hidden keys (direct or queued).
-- `study-grader` — reads answer + key, returns a grade.
+- `study-writer` — writes orientations, quick refreshers, advanced worked
+  examples, pre/post/mixed/capstone checks, atomic Anki cards, and hidden keys
+  (direct or queued pairs/triads).
+- `study-grader` — reads answer + key, returns a grade (plus `atom_passed` and
+  `refresher_needed`).
 
 All four are pinned to `opencode-go/deepseek-v4.1-flash#max` in their
 frontmatter. If a subagent is unavailable, do the step yourself while preserving
