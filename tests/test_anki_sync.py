@@ -143,6 +143,32 @@ def _run(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run([sys.executable, str(script), *args], text=True, capture_output=True, check=False)
 
 
+def test_md_to_anki_html_converts_math_to_mathjax_delimiters():
+    import sync_anki
+
+    rendered = sync_anki.md_to_anki_html(
+        r"Inline $x^2$; scale $1$; display $$a=b$$; price $15,000–$40,000; already \(y^2\)."
+    )
+    assert r"\(x^2\)" in rendered
+    assert r"\(1\)" in rendered
+    assert r"\[a=b\]" in rendered
+    assert r"\(y^2\)" in rendered
+    assert "$15,000–$40,000" in rendered
+
+
+def test_md_to_anki_html_renders_scannable_lists():
+    import sync_anki
+
+    rendered = sync_anki.md_to_anki_html(
+        "Intro line\n- first item\n- second item\n\n1. first step\n2. second step"
+    )
+    assert rendered == (
+        "<p>Intro line</p>"
+        "<ul><li>first item</li><li>second item</li></ul>"
+        "<ol><li>first step</li><li>second step</li></ol>"
+    )
+
+
 def _seed_sample_items(owner: psycopg.Connection) -> None:
     def db_ok(role: str, *args: str) -> None:
         res = _run(STUDY_DB, "--role", role, "--url", TEST_DSN, *args)
@@ -293,3 +319,99 @@ def test_sync_anki_status_push_pull_and_idempotency(owner, mock_anki):
     down = _run(SYNC_ANKI, "--url", TEST_DSN, "--anki-url", "http://127.0.0.1:1", "status")
     assert down.returncode == 0, down.stderr
     assert json.loads(down.stdout)["anki_reachable"] is False
+
+
+def test_sync_anki_prereq_deck_routing_and_lint_gate(owner, mock_anki):
+    anki_url, state = mock_anki
+
+    def db_ok(role: str, *args: str) -> None:
+        res = _run(STUDY_DB, "--role", role, "--url", TEST_DSN, *args)
+        assert res.returncode == 0, res.stderr
+
+    db_ok("agent", "concept-upsert", "roof:pinhole", "--title", "Pinhole Model", "--domain", "roof", "--zoom", "2")
+    db_ok("agent", "concept-upsert", "math:linalg", "--title", "Linear Algebra Basics", "--domain", "math", "--zoom", "1", "--external")
+
+    # Clean domain card
+    db_ok(
+        "writer", "item-upsert", "anki-dom-1",
+        "--concept", "roof:pinhole", "--rung", "2", "--atomicity", "atomic",
+        "--kind", "flashcard", "--anki-eligible",
+        "--prompt", r"In the pinhole extrinsic transform $X_C = R X_W + t$, what formula gives camera centre $C_W$?",
+    )
+    db_ok(
+        "writer", "key-upsert", "anki-dom-1", "--verifier", "sympy",
+        "--key", "$$C_W = -R^\\top t$$\n\n- Found by setting $X_C = 0$.",
+    )
+
+    # Clean external prerequisite card -> should route to Study::Prerequisites::math
+    db_ok(
+        "writer", "item-upsert", "anki-pre-1",
+        "--concept", "math:linalg", "--rung", "1", "--atomicity", "atomic",
+        "--kind", "flashcard", "--anki-eligible",
+        "--prompt", r"For compatible matrices $A$ and $B$, what is $(AB)^\top$?",
+    )
+    db_ok(
+        "writer", "key-upsert", "anki-pre-1", "--verifier", "sympy",
+        "--key", "$$(AB)^\\top = B^\\top A^\\top$$\n\n- Product order reverses under transposition.",
+    )
+
+    # Defective card (deictic + unwrapped math) -> should fail lint and block push
+    db_ok(
+        "writer", "item-upsert", "anki-bad-1",
+        "--concept", "roof:pinhole", "--rung", "2", "--atomicity", "atomic",
+        "--kind", "flashcard", "--anki-eligible",
+        "--prompt", "Convention used here: write X_C and name each entry with its unit.",
+    )
+    db_ok(
+        "writer", "key-upsert", "anki-bad-1", "--verifier", "exact",
+        "--key", "X_C = R X_W + t",
+    )
+
+    # 1. Lint subcommand catches the defective card and reports prereq deck path.
+    lint_res = _run(SYNC_ANKI, "--url", TEST_DSN, "--anki-url", anki_url, "lint", "--domain", "roof", "--include-prereqs")
+    assert lint_res.returncode == 1
+    lint_json = json.loads(lint_res.stdout)
+    assert lint_json["ok"] is False
+    assert lint_json["checked"] == 3
+    assert lint_json["failed"] == 1
+    by_id = {r["item_id"]: r for r in lint_json["results"]}
+    assert by_id["anki-pre-1"]["deck"] == "Study::Prerequisites::math"
+    assert by_id["anki-pre-1"]["ok"] is True
+    assert by_id["anki-dom-1"]["deck"] == "Study::roof"
+    assert by_id["anki-dom-1"]["ok"] is True
+    assert by_id["anki-bad-1"]["ok"] is False
+
+    # 2. Live push blocks when lint fails and pushes nothing to Anki.
+    blocked = _run(SYNC_ANKI, "--url", TEST_DSN, "--anki-url", anki_url, "push", "--domain", "roof", "--include-prereqs")
+    assert blocked.returncode == 1
+    err = json.loads(blocked.stderr)
+    assert err["code"] == "FlashcardLintError"
+    assert len(err["lint_failed"]) == 1 and err["lint_failed"][0]["item_id"] == "anki-bad-1"
+    assert len(state.notes) == 0
+
+    # 3. Supersede the bad card; now lint passes and push routes domain + prereq decks cleanly.
+    db_ok(
+        "writer", "item-upsert", "anki-bad-1",
+        "--concept", "roof:pinhole", "--rung", "2", "--atomicity", "atomic",
+        "--kind", "flashcard", "--anki-eligible", "--status", "superseded",
+        "--prompt", "Convention used here: write X_C and name each entry with its unit.",
+    )
+
+    lint_ok = _run(SYNC_ANKI, "--url", TEST_DSN, "--anki-url", anki_url, "lint", "--domain", "roof", "--include-prereqs")
+    assert lint_ok.returncode == 0, lint_ok.stdout
+    assert json.loads(lint_ok.stdout)["ok"] is True
+
+    pushed = _run(SYNC_ANKI, "--url", TEST_DSN, "--anki-url", anki_url, "push", "--domain", "roof", "--include-prereqs")
+    assert pushed.returncode == 0, pushed.stderr
+    pushed_json = json.loads(pushed.stdout)
+    assert pushed_json["pushed"] == 2
+    decks_by_item = {i["item_id"]: i["deck"] for i in pushed_json["items"]}
+    assert decks_by_item["anki-dom-1"] == "Study::roof"
+    assert decks_by_item["anki-pre-1"] == "Study::Prerequisites::math"
+    assert set(state.decks) == {"Study::roof", "Study::Prerequisites::math"}
+
+    # Verify prereq tag is added only on external prerequisite notes.
+    notes_by_deck = {n["deckName"]: n for n in state.notes.values()}
+    assert "prereq" in notes_by_deck["Study::Prerequisites::math"]["tags"]
+    assert "prereq" not in notes_by_deck["Study::roof"]["tags"]
+

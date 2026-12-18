@@ -21,13 +21,20 @@ import re
 import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any
 
 import psycopg
 from psycopg.conninfo import make_conninfo
 from psycopg.rows import dict_row
 
-DEFAULT_ANKI_URL = "http://127.0.0.1:8765"
+_SCRIPTS_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from flashcard_lint import lint_flashcard  # noqa: E402
+
+DEFAULT_ANKI_URL = "http://127.0.0.1:8766"
+DEFAULT_PREREQ_SUBDECK = "Prerequisites"
 
 
 class AnkiConnectError(RuntimeError):
@@ -56,24 +63,114 @@ def anki_invoke(anki_url: str, action: str, params: dict[str, Any] | None = None
     return body["result"]
 
 
+def _convert_math_delimiters(text: str) -> str:
+    """Convert Markdown-style $...$ / $$...$$ math to Anki MathJax delimiters."""
+    text = re.sub(
+        r"\$\$(.+?)\$\$",
+        lambda match: r"\[" + match.group(1) + r"\]",
+        text,
+        flags=re.DOTALL,
+    )
+
+    def _inline_math(match: re.Match[str]) -> str:
+        body = match.group(1)
+        after = match.string[match.end() : match.end() + 1]
+        # Avoid turning currency ranges like $15,000–$40,000 into math.
+        is_currency_range = bool(re.fullmatch(r"\d[\d,]*(?:\.\d+)?\s*[-–]?", body)) and after.isdigit()
+        if is_currency_range:
+            return match.group(0)
+        return r"\(" + body + r"\)"
+
+    return re.sub(r"(?<!\\)\$([^$\n]+?)(?<!\\)\$", _inline_math, text)
+
+
 def md_to_anki_html(text: str) -> str:
     """Convert lightweight Markdown into safe HTML for Anki card fields."""
-    escaped = html.escape(text.strip(), quote=False)
+    escaped = html.escape(_convert_math_delimiters(text.strip()), quote=False)
     escaped = re.sub(r"`([^`\n]+)`", r"<code>\1</code>", escaped)
     escaped = re.sub(r"\*\*([^*\n]+)\*\*", r"<b>\1</b>", escaped)
-    paragraphs = [p.strip() for p in re.split(r"\n{2,}", escaped) if p.strip()]
-    if not paragraphs:
+    if not escaped.strip():
         return ""
-    return "".join(f"<p>{p.replace(chr(10), '<br>')}</p>" for p in paragraphs)
+
+    blocks: list[str] = []
+    paragraph_lines: list[str] = []
+    list_kind: str | None = None
+    list_items: list[str] = []
+
+    def flush_paragraph() -> None:
+        if paragraph_lines:
+            blocks.append("<p>" + "<br>".join(paragraph_lines) + "</p>")
+            paragraph_lines.clear()
+
+    def flush_list() -> None:
+        nonlocal list_kind
+        if list_kind and list_items:
+            items = "".join(f"<li>{item}</li>" for item in list_items)
+            blocks.append(f"<{list_kind}>{items}</{list_kind}>")
+            list_items.clear()
+        list_kind = None
+
+    for raw_line in escaped.splitlines():
+        line = raw_line.strip()
+        if not line:
+            flush_paragraph()
+            flush_list()
+            continue
+
+        unordered = re.match(r"^[-*]\s+(.+)$", line)
+        ordered = re.match(r"^\d+[.)]\s+(.+)$", line)
+        if unordered or ordered:
+            flush_paragraph()
+            kind = "ul" if unordered else "ol"
+            item = (unordered or ordered).group(1)
+            if list_kind != kind:
+                flush_list()
+                list_kind = kind
+            list_items.append(item)
+        elif list_kind and list_items:
+            list_items[-1] += "<br>" + line
+        else:
+            flush_list()
+            paragraph_lines.append(line)
+
+    flush_paragraph()
+    flush_list()
+    return "".join(blocks)
+
+
+class FlashcardLintError(RuntimeError):
+    """Raised when pending flashcards fail quality linting before push."""
+
+    def __init__(self, failures: list[dict[str, Any]]) -> None:
+        self.failures = failures
+        super().__init__(f"{len(failures)} flashcard(s) failed lint checks")
 
 
 def _sanitize_tag(raw: str) -> str:
     return re.sub(r"\s+", "_", raw.strip())
 
 
-def _build_note(row: dict[str, Any], *, deck_prefix: str, model_name: str) -> dict[str, Any]:
+def _resolve_deck_name(
+    row: dict[str, Any],
+    *,
+    deck_prefix: str,
+    prereq_subdeck: str = DEFAULT_PREREQ_SUBDECK,
+) -> str:
     domain = row["domain"] or "general"
-    deck_name = f"{deck_prefix}::{domain}"
+    if row.get("is_external"):
+        return f"{deck_prefix}::{prereq_subdeck}::{domain}"
+    return f"{deck_prefix}::{domain}"
+
+
+def _build_note(
+    row: dict[str, Any],
+    *,
+    deck_prefix: str,
+    model_name: str,
+    prereq_subdeck: str = DEFAULT_PREREQ_SUBDECK,
+) -> dict[str, Any]:
+    domain = row["domain"] or "general"
+    deck_name = _resolve_deck_name(row, deck_prefix=deck_prefix, prereq_subdeck=prereq_subdeck)
     front = md_to_anki_html(row["prompt_md"])
     back_body = md_to_anki_html(row["key_md"])
     footer = (
@@ -87,6 +184,8 @@ def _build_note(row: dict[str, Any], *, deck_prefix: str, model_name: str) -> di
         f"rung:R{row['rung']}",
         _sanitize_tag(f"item:{row['id']}"),
     ]
+    if row.get("is_external"):
+        tags.append("prereq")
     return {
         "deckName": deck_name,
         "modelName": model_name,
@@ -94,6 +193,38 @@ def _build_note(row: dict[str, Any], *, deck_prefix: str, model_name: str) -> di
         "options": {"allowDuplicate": False},
         "tags": tags,
     }
+
+
+def _fetch_pending_rows(
+    conn: psycopg.Connection,
+    *,
+    domain: str | None,
+    include_prereqs: bool = False,
+    include_synced: bool = False,
+) -> list[dict[str, Any]]:
+    synced_clause = "" if include_synced else "AND i.anki_note_id IS NULL"
+    return conn.execute(
+        f"""
+        SELECT i.id, i.concept_id, i.rung, i.kind, i.prompt_md,
+               c.domain, c.title AS concept_title, c.is_external,
+               k.key_md, k.verifier_kind
+        FROM items i
+        JOIN concepts c ON c.id = i.concept_id
+        JOIN item_keys k ON k.item_id = i.id
+        WHERE i.atomicity = 'atomic'
+          AND i.anki_sync_eligible = TRUE
+          AND i.status = 'active'
+          {synced_clause}
+          AND c.status <> 'retired'
+          AND (
+              %(domain)s::text IS NULL
+              OR c.domain = %(domain)s
+              OR (%(include_prereqs)s AND c.is_external = TRUE)
+          )
+        ORDER BY c.is_external DESC, i.created_at ASC, i.id ASC
+        """,
+        {"domain": domain, "include_prereqs": include_prereqs},
+    ).fetchall()
 
 
 def _cmd_status(conn: psycopg.Connection, args: argparse.Namespace) -> dict[str, Any]:
@@ -105,12 +236,21 @@ def _cmd_status(conn: psycopg.Connection, args: argparse.Namespace) -> dict[str,
                   AND i.status = 'active' AND i.anki_note_id IS NULL
                   AND c.status <> 'retired'
             ) AS pending_push,
+            COUNT(*) FILTER (
+                WHERE i.atomicity = 'atomic' AND i.anki_sync_eligible
+                  AND i.status = 'active' AND i.anki_note_id IS NULL
+                  AND c.status <> 'retired' AND c.is_external = TRUE
+            ) AS pending_prereq_push,
             COUNT(*) FILTER (WHERE i.anki_note_id IS NOT NULL) AS synced_items
         FROM items i
         JOIN concepts c ON c.id = i.concept_id
-        WHERE (%(domain)s::text IS NULL OR c.domain = %(domain)s)
+        WHERE (
+            %(domain)s::text IS NULL
+            OR c.domain = %(domain)s
+            OR (%(include_prereqs)s AND c.is_external = TRUE)
+        )
         """,
-        {"domain": args.domain},
+        {"domain": args.domain, "include_prereqs": args.include_prereqs},
     ).fetchone()
     sync_events = conn.execute(
         "SELECT COUNT(*) AS n FROM study_events WHERE event_type = 'anki_sync'"
@@ -129,7 +269,9 @@ def _cmd_status(conn: psycopg.Connection, args: argparse.Namespace) -> dict[str,
         "role": conn.execute("SELECT current_user AS u").fetchone()["u"],
         "database": conn.execute("SELECT current_database() AS d").fetchone()["d"],
         "domain": args.domain,
+        "include_prereqs": args.include_prereqs,
         "pending_push": counts["pending_push"],
+        "pending_prereq_push": counts["pending_prereq_push"],
         "synced_items": counts["synced_items"],
         "anki_sync_events": sync_events,
         "anki_url": args.anki_url,
@@ -139,37 +281,87 @@ def _cmd_status(conn: psycopg.Connection, args: argparse.Namespace) -> dict[str,
     }
 
 
+def _cmd_lint(conn: psycopg.Connection, args: argparse.Namespace) -> dict[str, Any]:
+    rows = _fetch_pending_rows(
+        conn,
+        domain=args.domain,
+        include_prereqs=args.include_prereqs,
+        include_synced=args.all_active,
+    )
+    results = []
+    failed = 0
+    for r in rows:
+        res = lint_flashcard(r["prompt_md"], r["key_md"])
+        if not res["ok"]:
+            failed += 1
+        results.append(
+            {
+                "item_id": r["id"],
+                "concept_id": r["concept_id"],
+                "domain": r["domain"],
+                "is_external": bool(r["is_external"]),
+                "deck": _resolve_deck_name(
+                    r, deck_prefix=args.deck_prefix, prereq_subdeck=args.prereq_subdeck
+                ),
+                **res,
+            }
+        )
+    return {
+        "ok": failed == 0,
+        "checked": len(results),
+        "failed": failed,
+        "results": results,
+    }
+
+
 def _cmd_push(conn: psycopg.Connection, args: argparse.Namespace) -> dict[str, Any]:
-    rows = conn.execute(
-        """
-        SELECT i.id, i.concept_id, i.rung, i.kind, i.prompt_md,
-               c.domain, c.title AS concept_title,
-               k.key_md, k.verifier_kind
-        FROM items i
-        JOIN concepts c ON c.id = i.concept_id
-        JOIN item_keys k ON k.item_id = i.id
-        WHERE i.atomicity = 'atomic'
-          AND i.anki_sync_eligible = TRUE
-          AND i.status = 'active'
-          AND i.anki_note_id IS NULL
-          AND c.status <> 'retired'
-          AND (%(domain)s::text IS NULL OR c.domain = %(domain)s)
-        ORDER BY i.created_at ASC, i.id ASC
-        """,
-        {"domain": args.domain},
-    ).fetchall()
+    rows = _fetch_pending_rows(
+        conn,
+        domain=args.domain,
+        include_prereqs=args.include_prereqs,
+        include_synced=False,
+    )
+
+    lint_by_id = {r["id"]: lint_flashcard(r["prompt_md"], r["key_md"]) for r in rows}
+    lint_failures = [
+        {"item_id": r["id"], "concept_id": r["concept_id"], "errors": lint_by_id[r["id"]]["errors"]}
+        for r in rows
+        if not lint_by_id[r["id"]]["ok"]
+    ]
 
     if args.dry_run:
         prepared = [
-            {"item_id": r["id"], "note": _build_note(r, deck_prefix=args.deck_prefix, model_name=args.model)}
+            {
+                "item_id": r["id"],
+                "note": _build_note(
+                    r,
+                    deck_prefix=args.deck_prefix,
+                    model_name=args.model,
+                    prereq_subdeck=args.prereq_subdeck,
+                ),
+                "lint": lint_by_id[r["id"]],
+            }
             for r in rows
         ]
-        return {"dry_run": True, "would_push": len(prepared), "notes": prepared}
+        return {
+            "dry_run": True,
+            "would_push": len(prepared),
+            "lint_failed": len(lint_failures),
+            "notes": prepared,
+        }
+
+    if lint_failures and not args.allow_lint_errors:
+        raise FlashcardLintError(lint_failures)
 
     ensured_decks: set[str] = set()
     pushed: list[dict[str, Any]] = []
     for row in rows:
-        note = _build_note(row, deck_prefix=args.deck_prefix, model_name=args.model)
+        note = _build_note(
+            row,
+            deck_prefix=args.deck_prefix,
+            model_name=args.model,
+            prereq_subdeck=args.prereq_subdeck,
+        )
         deck = note["deckName"]
         if deck not in ensured_decks:
             anki_invoke(args.anki_url, "createDeck", {"deck": deck})
@@ -207,10 +399,14 @@ def _cmd_pull(conn: psycopg.Connection, args: argparse.Namespace) -> dict[str, A
         FROM items i
         JOIN concepts c ON c.id = i.concept_id
         WHERE i.anki_note_id IS NOT NULL
-          AND (%(domain)s::text IS NULL OR c.domain = %(domain)s)
+          AND (
+              %(domain)s::text IS NULL
+              OR c.domain = %(domain)s
+              OR (%(include_prereqs)s AND c.is_external = TRUE)
+          )
         ORDER BY i.id ASC
         """,
-        {"domain": args.domain},
+        {"domain": args.domain, "include_prereqs": args.include_prereqs},
     ).fetchall()
 
     if not rows:
@@ -292,17 +488,30 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("status")
     p.add_argument("--domain")
+    p.add_argument("--include-prereqs", action="store_true")
     p.set_defaults(func=_cmd_status)
+
+    p = sub.add_parser("lint")
+    p.add_argument("--domain")
+    p.add_argument("--include-prereqs", action="store_true")
+    p.add_argument("--all-active", action="store_true")
+    p.add_argument("--deck-prefix", default="Study")
+    p.add_argument("--prereq-subdeck", default=DEFAULT_PREREQ_SUBDECK)
+    p.set_defaults(func=_cmd_lint)
 
     p = sub.add_parser("push")
     p.add_argument("--domain")
+    p.add_argument("--include-prereqs", action="store_true")
     p.add_argument("--deck-prefix", default="Study")
+    p.add_argument("--prereq-subdeck", default=DEFAULT_PREREQ_SUBDECK)
     p.add_argument("--model", default="Basic")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--allow-lint-errors", action="store_true")
     p.set_defaults(func=_cmd_push)
 
     p = sub.add_parser("pull")
     p.add_argument("--domain")
+    p.add_argument("--include-prereqs", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     p.set_defaults(func=_cmd_pull)
 
@@ -315,7 +524,18 @@ def main(argv: list[str] | None = None) -> int:
         with connect_sync(db=args.db, url=args.url) as conn:
             result = args.func(conn, args)
         print(json.dumps(result, indent=2, default=str))
+        if args.command == "lint" and not result.get("ok", True):
+            return 1
         return 0
+    except FlashcardLintError as exc:
+        print(
+            json.dumps(
+                {"error": str(exc), "code": "FlashcardLintError", "lint_failed": exc.failures},
+                indent=2,
+            ),
+            file=sys.stderr,
+        )
+        return 1
     except (psycopg.Error, AnkiConnectError, ValueError) as exc:
         code = getattr(exc, "sqlstate", None) or type(exc).__name__
         print(json.dumps({"error": str(exc), "code": code}, indent=2), file=sys.stderr)
