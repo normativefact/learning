@@ -9,7 +9,8 @@ dist/
 .devenv*
 devenv.local.nix
 .direnv
-.claude/
+/.claude/
+**/.claude/settings.local.json
 .trash/
 .DS_Store
 Thumbs.db

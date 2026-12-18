@@ -48,6 +48,9 @@ environment:
   `uv run --project .. python ../scripts/fsrs_scheduler.py sync`
 - **Push atomic Anki flashcards after atom completion or batch (`study_sync`; mandatory for math & mathy-physics domains):**
   `uv run --project .. python ../scripts/sync_anki.py push --domain <domain>`
+- **Render ephemeral LaTeX-styled (`cm` mathtext) plot/diagram (`/tmp/study-diagrams/`):**
+  `uv run --project .. python ../scripts/render_diagram.py --id <slug> --title "<title>" [--caption '<LaTeX eq>'] --code @-`
+  (Opt-in save to Obsidian only when the learner says yes: add `--save-existing` to copy `<slug>.svg` into `assets/`.)
 - **Refresh read-only Obsidian views (`views/`):**
   `uv run --project .. python ../scripts/render_vault_views.py --out views`
 - **`study-writer` only:** `uv run --project .. python ../scripts/study_db.py --role writer ...`
@@ -60,6 +63,9 @@ Vault files:
 
 - `views/` — **read-only** Obsidian dashboards rendered from Postgres (`index.md`,
   `<domain>/map.md`, `<domain>/progress.md`). Refresh after graph writes or grades.
+- `assets/` — opt-in saved Obsidian diagram SVGs (`![[assets/<slug>.svg]]`),
+  written **only** when the learner asks to keep a diagram (default renders
+  stay ephemeral in `/tmp/study-diagrams/`).
 - `sessions/` — learner-facing session notes and answers.
 - `sources/` — local source text and PDFs (`sources/pdfs/`, ignored by git).
 - `.study/` — hidden internal OpenCode working state (invisible in Obsidian):
@@ -109,49 +115,133 @@ Vault files:
    or `[[sources/blitzstein-hwang-c-1-and-2#Page 27|Blitzstein & Hwang p. 27]]`).
 8. **Provisional is normal.** Every map claim has `status` and `evidence`. Revise
    plan/map when evidence changes and record why.
-9. **Do not reveal answer keys.** Main agent must never read
-   `.study/keys/<item-id>.md` and must only connect to Postgres with
-   `--role agent`; `study-writer` writes items/keys (`--role writer`) and
-   `study-grader` reads keys and logs grades (`--role grader`).
-10. **Check prerequisite floors before opening a territory.** Before opening a
-    territory at rung `k`, run `study_db.py --role agent prereq-floor <concept-id> --rung <k>`.
-    If any returned floor concept is `is_external: true` or unvalidated and not
-    yet demonstrated by the learner, surface that prerequisite floor briefly
-    before assigning fine checks.
+9. **Do not reveal answer keys — and preserve `study-writer` autonomy.** Main
+   agent must never read `.study/keys/<item-id>.md` and must only connect to
+   Postgres with `--role agent`; `study-writer` writes items/keys (`--role
+   writer`) and `study-grader` reads keys and logs grades (`--role grader`).
+   When invoking `study-writer`, pass the canonical `concept_id`, `rung`,
+   `kind`, `method_id`, active `prereq-floor` summary, and prior checks (for
+   novelty) — do **not** hand-write the finished question prompt and rubric
+   inside the parent's task message for `study-writer` to copy-paste verbatim.
+10. **Provisional prerequisite floors + willing barebones drilling (`drill-set`)
+    + reactive discovery.** Before opening a specific atom (or territory) at
+    rung `k`, run `study_db.py --role agent prereq-floor <concept-id> --rung <k>`.
+    Each floor reports `is_provisional` (`model_only`) and `learner_state`
+    (`demonstrated` | `needs_refresher` | `unverified`):
+    - **`demonstrated`:** skip silently — do not nag.
+    - **`unverified`:** do a brief 1-line familiarity check or inline gloss;
+      once the learner confirms familiarity, log `event-add self_report
+      --concept <floor-id> --rung <min_rung> --status-band green`.
+    - **`needs_refresher` (two tiers — never refuse to go barebones):**
+      - *Momentary slip* (learner recognizes the tool, just forgot a sign/
+        formula): deliver a 30–60s `refresher` (5–8 lines max).
+      - *Genuinely rusty prerequisite* (e.g., rusty linear algebra, trig, or
+        vectors) *or* learner asks to go barebones: **willingly pause the
+        domain atom** and run a **problem-first barebones `drill-set`**
+        (10–18 tiny graduated micro-problems rendered via
+        `../scripts/render_drill.py` and shown inline in T3 Code via
+        `html_preview` → `html_render`, or opened in a browser) until the
+        mechanics feel effortless. Log **one** `self_report` summary event
+        when done and then return to the domain atom.
+    - **Do not force unwanted detours, and never refuse wanted barebones
+      practice.** Let the learner's comfort with the mechanics set the pace.
+    - **Reactive discovery:** whenever the learner asks *"wait, what is X?"* or
+      reports missing a math/symbol primitive mid-session, log a `floor_flag`
+      event (`event-add floor_flag --concept <id> --rung <k>`) and, if missing,
+      upsert an operation-sized `model_only` external node + atom-specific
+      `requires` edge so later atoms never assume it silently.
+    - Stronger reviewer passes audit `model_only` floors for over-broad rabbit
+      holes, wrong-atom placement, and duplicate `math:*` slugs before
+      promoting to `validated` or retiring (`retired`).
 11. **Prefilled answer scaffold.** Every `check`/`code` item must put the
     expected answer slots under `### Your answer` immediately after the answer
     marker: one labelled line per part (`A1:`, `A2:`, `B(a):`, `1:`, `2:`, …),
     copied from the question's labels. Never leave only an empty marker for a
     multi-part question. For a choice item, list the choice label line(s) too.
     The learner should be able to fill blanks without inventing structure.
-12. **Active-only reviews — never re-read, never passive recall.** Every
-    relational review or check must require active synthesis: a **prediction
-    with reasoning**, **edge-case solving**, or a **comparison / contrasting
-    case** (mechanisms, preserves/omits boundaries). Never schedule re-read
-    reviewing or passive recall drills.
-13. **Strict Anki (atomic) vs. Postgres (relational) boundary — Anki is mandatory for math & mathy-physics:**
+12. **Active-only reviews — bounded to rung & covered atoms.** Every relational
+    review or check must require active synthesis: a **prediction with
+    reasoning**, **edge-case solving**, or a **comparison / contrasting case**
+    (mechanisms, preserves/omits boundaries). Never schedule re-read reviewing
+    or passive recall drills. **Scope guard:** a due-review for `(concept_id,
+    rung)` must stay strictly within **`rung`** and **already-covered atoms** —
+    never escalate an R1 conceptual review into untaught later-atom vector,
+    trig, or matrix math. If an overdue card is over-scoped for what has been
+    covered, park/supersede it and move forward on the current atom.
+13. **Strict Anki (atomic) vs. Postgres (relational) boundary — dedicated `study-flashcards` subagent:**
     - **Anki (`atomic`, `--anki-eligible`):** Arbitrary labels, tip-of-the-tongue
-      definitions, symbol meanings, syntax, and specific formulas. High-frequency,
-      tiny 5-second cards under standard FSRS (`0.85–0.90` desired retention).
-      **For all math and mathy-physics domains, Anki is mandatory (`anki_opt_in:
-      true`):** `study-writer` must extract every new formula, symbol definition,
-      and label per atom into separate atomic items, and the parent runs
-      `sync_anki.py push --domain <domain>` after atom completion or batch.
+      definitions, symbol meanings, Rosetta Stone translations, syntax, and
+      specific formulas. High-frequency, tiny **1-fact / 5-second cards** under
+      standard FSRS (`0.85–0.90` desired retention).
+      - **Dedicated subagent:** Always delegate flashcard creation to
+        `study-flashcards` (never `study-writer`, never hand-written by the
+        parent). `study-flashcards` focuses purely on card quality (strict
+        1-fact atomicity, zero *"here"* / *"above"* deictics, LaTeX on both
+        front and back, scannable backs) and pipes pure `{front, back, prereq?}`
+        JSON into `../scripts/publish_flashcards.py`, which handles linting,
+        Postgres storage, prerequisite concept creation, deduplication, and
+        AnkiConnect pushing in one shot.
+      - **Timing (covered scope only):** Call `study-flashcards` **only after**
+        a `worked-example` / `refresher` / `drill-set` has been covered or an
+        atom passes (`score > 0.75`) — never pre-generate flashcards for
+        untaught future atoms.
+      - **Prerequisite deck separation:** Foundational math/linear-algebra/trig
+        basics are tagged `"prereq": true` by `study-flashcards` so
+        `publish_flashcards.py` routes them to `Study::Prerequisites::math`
+        (with tag `prereq`), separate from domain cards in `Study::<domain>`.
+        If AnkiConnect was offline, flush queued cards later with
+        `sync_anki.py push --domain <domain> --include-prereqs`.
     - **Postgres (`non_atomic` / relational):** Dependencies, mechanisms,
       preserves/omits boundaries, contrasting cases, and multi-step problem
       types. Low-frequency, top-down synthesis checks under FIRe-on-FSRS
       (`0.70–0.80` desired retention, higher initial stability, fractional
       credit propagation, and aggressive subsumption).
-14. **Novelty & anti-reskin rule:** Every check (`check`, `mix-check`,
-    `capstone`) must require **at least one operation, formula, or concept not
-    present in any prior check**. Explicitly reject look-alike reskins (e.g.,
-    reusing a Tier 1–2 single-view audit scenario for Tier 3).
-15. **Quick refreshers for forgotten prerequisites:** When the learner already
-    learned a prerequisite and forgot it (detected via `prereq-floor`, self-report,
-    or `study-grader`'s `refresher_needed`), deliver a **genuinely quick**
-    (30–60s, 5–8 lines max) `refresher` — core hook, 2-line concrete plug-in,
-    and 1 trap — then immediately continue without derailing or shaming.
-16. **Stop at the cutoff.** When every done-when item in `.study/goal.md` is true,
+14. **Novelty & right-sized checks (exempting fluency drills):** Every graded
+    `check`, `mix-check`, or `capstone` must require **at least one operation,
+    formula, or concept not present in any prior graded check** (reject
+    look-alike reskins), while staying **clean and right-sized** — never turn a
+    regular atom check into an annoyingly over-packed boss fight before the
+    mechanics feel automatic. **Problem-first `drill-set`s are explicitly
+    exempt from the novelty rule** because gentle repetition is how fluency is
+    built.
+15. **Problem-first fluency drills, quick refreshers & stay at requested zoom:**
+    - **Problem-first fluency (`drill-set`):** Before or alongside conceptual
+      explanations on math-heavy topics (and whenever a prerequisite is rusty
+      or the learner invokes `/drill`), generate a **10–18 micro-problem
+      interactive HTML drill** via `../scripts/render_drill.py` (Tier 1
+      dead-simple mechanics → Tier 2 small twists → Tier 3 bridge to the
+      concept). In T3 Code, render it inline via `html_preview` → `html_render`
+      so the learner can knock out quick reps with instant feedback to free up
+      working memory for the conceptual breakthrough. Log only one summary
+      `self_report` event in Postgres when finished.
+    - **Quick refreshers:** When the learner only needs a momentary memory jog
+      on an already-solid prerequisite, deliver a 30–60s `refresher` (5–8 lines
+      max: hook, 2-line plug-in, 1 trap) without shaming.
+    - **Stay at requested zoom:** when the learner asks a foundational question
+      (e.g., *"why does this formula work?"* or *"what is X?"*), answer **only**
+      at that level with geometric precision — never escalate into downstream
+      machinery (e.g., $K$, skew $s$, $[R\mid t]$, $K^{-1}$) in the same reply,
+      and never accidentally spoil an active check.
+16. **Familiar-Math-First (Rosetta Stone) teaching:** Never force the learner
+    to back-translate domain neologisms or notation into familiar math. Always
+    state/derive the familiar underlying math operation **first**, *then* tag
+    it with the domain term/symbol (e.g., *"shift the origin by adding
+    $(c_x, c_y)$ — vision calls this the principal point"*). Every math/physics
+    `worked-example` includes a 2-column Rosetta Stone box (`Domain term /
+    symbol` | `Familiar math underneath`), which `study-flashcards` turns into
+    individual 5-second Anki cards once covered.
+17. **Ephemeral LaTeX-styled diagrams — no ASCII geometry, no vault clutter:**
+    Whenever explaining geometry, coordinate frames, projections, vectors,
+    rays, or curves (and in every geometric `worked-example`), render a crisp
+    Computer Modern LaTeX plot/diagram via `../scripts/render_diagram.py --id
+    <slug> ...` (writes ephemerally to `/tmp/study-diagrams/` by default —
+    **never** writes into `LearningVault/assets/` unasked). Embed the `.png`
+    directly in chat (`![<title>](/tmp/study-diagrams/<slug>.png)`) and, when a
+    diagram is a keeper, offer a brief *"Want me to save this diagram to
+    Obsidian?"* — only if the learner says yes, run `--save-existing` and embed
+    `![[assets/<slug>.svg]]` in the session note. Never draw geometric diagrams
+    in ASCII art.
+18. **Stop at the cutoff.** When every done-when item in `.study/goal.md` is true,
     say so, stop assigning work, and optionally freeze the finished domain in
     the scheduler (`fsrs_scheduler.py set-lifecycle --domain <domain> --state dormant`).
 
@@ -169,8 +259,9 @@ Vault files:
 4. If `.study/overview.md` is missing or goal changed: launch `study-scout` and
    `study-planner` to build the overview, a hierarchical map, and a plan.
    Persist the concepts (`<domain>:<slug>`), rungs, edges (including
-   `requires` prerequisite floors with `--from-rung` and `--to-rung`), and
-   evidence into Postgres via `study_db.py --role agent`, refresh `views/` via
+   atom-specific provisional `model_only` `requires` prerequisite floors with
+   `--from-rung` and `--to-rung`, ≤ 3 per atom), and evidence into Postgres via
+   `study_db.py --role agent`, refresh `views/` via
    `render_vault_views.py --out views`, write `.study/overview.md` and
    `.study/plan.md`, then **present a compact but substantive overview in chat**
    and ask confirm/correct there. Stop only for that confirmation.
@@ -178,38 +269,55 @@ Vault files:
    - Check `due-reviews` first (after unresolved red/orange items — never count
      a cold `pre-check` as a blocking failure): if any `active` relational
      `(concept_id, rung)` is overdue, surface a short top-down synthesis
-     re-check (prediction with reasoning, edge case, contrasting comparison, or
-     symbolic/numeric transfer — never a re-read or passive recall) for the top
-     due item (highest-level encompassing node first so passing it clears
-     encompassed children via FIRe) before introducing a brand-new territory/atom.
-   - Run `study_db.py --role agent prereq-floor <concept-id> --rung <k>` for the
-     territory/atom you are about to open; if an already-learned prerequisite
-     was forgotten, deliver a **quick refresher** (30–60s, 5–8 lines max)
-     before continuing.
+     re-check **strictly bounded to that card's `rung` and already-covered
+     atoms** (prediction with reasoning, edge case, contrasting comparison, or
+     symbolic/numeric transfer — never a re-read, passive recall, or untaught
+     later-atom math) for the top due item (highest-level encompassing node
+     first so passing it clears encompassed children via FIRe) before
+     introducing a brand-new territory/atom.
+   - Run `study_db.py --role agent prereq-floor <atom-or-concept-id> --rung <k>`
+     for the specific atom you are about to open:
+     - Skip floors with `learner_state == "demonstrated"`.
+     - For `needs_refresher` floors, deliver a **quick refresher** (30–60s,
+       5–8 lines max) before continuing.
+     - For `unverified` floors (including provisional `model_only` floors),
+       surface a quick 1-line familiarity check or inline gloss (non-blocking)
+       and log `self_report` / `floor_flag` once answered.
    - Run the recovery check: scan `.study/queue/` for a ready item for the
      current/next step; ignore `.tmp-*` files and any item already in a
      session note (remove the duplicate queue copy).
    - **If `method_id == math-atom-triad` (all math & mathy-physics domains):**
-     Work **atom by atom** within the territory:
+     Work **atom by atom** within the territory (let `study-writer` author
+     items independently — never pre-write the prompt/rubric for it):
      1. **Pre-question (`pre-check`):** learner attempts first (cold/placement;
-        never blocks or shames). Even "I don't know" advances straight to step 2.
+        never blocks or shames). **Must use plain physical/geometric language
+        with zero unexplained jargon, zero unintroduced symbols, and zero
+        black-box formulas** (gloss any required term/unit inline and include a
+        1-line cue that guessing or "no idea" goes straight to step 2).
      2. **Advanced worked example (`worked-example`):** high-information,
-        step-by-step walkthrough (worked numbers/symbols, derivations,
-        assumptions, units, sanity checks, edge cases, common traps, "why this
-        step", and "what would change if…"; no hidden graded question inside).
+        step-by-step walkthrough where the atom's symbols and formulas enter
+        and are derived from first principles for the first time — with a
+        **Familiar-Math-First Rosetta Stone box** and an ephemeral **LaTeX-
+        styled diagram** (`../scripts/render_diagram.py`, embedded as `.png`
+        from `/tmp/study-diagrams/` in chat; save to Obsidian `assets/` only if
+        the learner says yes; never ASCII geometry), plus worked numbers/
+        symbols, explicit derivations, assumptions, units, sanity checks, edge
+        cases, common traps, "why this step", and "what would change if…"; stay
+        at this atom's zoom; no hidden graded question inside.
      3. **Post-question (`check`):** fresh transfer check requiring actual math/
         symbolic work and passing the **novelty rule** (reject look-alike
-        reskins). `study-writer` also extracts every new formula/symbol/label
-        into separate **atomic Anki cards** (`--atomicity atomic --anki-eligible`).
+        reskins).
      - After each pair of passed atoms (`> 0.75`), run a cumulative **mixed
        question (`mix-check`)** requiring both (and accumulating across the
        territory).
      - Only after **all** atoms in the territory pass (`> 0.75`), run an
        **integrated Tier 3 capstone (`capstone`)** genuinely requiring the full
        chain.
-     - Prefetch the next atom triad (`pre-check`, `worked-example`, `check` +
-       atomic Anki cards) into `.study/queue/` in the background; never show
-       queued material yet.
+     - Prefetch the next atom triad (`pre-check`, `worked-example`, `check` —
+       **no** atomic Anki cards yet) into `.study/queue/` in the background;
+       never show queued material yet. Atomic Anki cards are authored by
+       `study-flashcards` only after the atom or refresher is actually covered/
+       passed.
    - **If `method_id == coarse-first` (non-math conceptual domains):**
      - Promote ready queued items first; otherwise open the territory with
        **orientation + first check together** via `study-writer`, append both to
@@ -348,9 +456,14 @@ with one slot per expected answer, so the learner only has to fill in the blanks
        **advanced worked example** (`worked-example`) + fresh math/symbolic
        **post-question** (`check`).
      - Graded `check` / `mix-check` with **`score > 0.75`**:
-       1. Run `uv run --project .. python ../scripts/sync_anki.py push --domain <domain>`
-          to push extracted atomic flashcards (if AnkiConnect is unreachable,
-          note pending count briefly without blocking).
+       1. Invoke **`study-flashcards`** with the atom's covered worked example /
+          Rosetta Stone table / any delivered refreshers, plus canonical
+          `concept_id` and `rung`. `study-flashcards` pipes `{front, back,
+          prereq?}` JSON into `../scripts/publish_flashcards.py`, which lints,
+          persists to Postgres, routes `"prereq": true` cards to
+          `Study::Prerequisites::math` and domain cards to `Study::<domain>`,
+          and pushes straight to Anki (or queues gracefully if AnkiConnect is
+          offline).
        2. After each **pair of passed atoms** (2, 4, …), create/present a
           cumulative **`mix-check`** requiring both/all prior atoms.
        3. Once **all** atoms in the territory pass (`> 0.75`), create/present
@@ -382,19 +495,28 @@ with one slot per expected answer, so the learner only has to fill in the blanks
 
 ## Subagents
 
-Use OpenCode subagents by name:
+Use the study subagents by name (compiled for both **Claude Code** in
+`.claude/agents/` and **OpenCode** in `.opencode/agents/` from the canonical
+specs in `../agent_specs/` via `../scripts/sync_agent_configs.py`):
 
 - `study-scout` — read-only source scouting, coarse territories and citations.
 - `study-planner` — read-only provisional overview, hierarchical map, plan.
 - `study-writer` — writes orientations, quick refreshers, advanced worked
-  examples, pre/post/mixed/capstone checks, atomic Anki cards, and hidden keys
-  (direct or queued pairs/triads).
+  examples, pre/post/mixed/capstone checks, and hidden keys (direct or queued
+  pairs/triads). Does not write Anki flashcards.
+- `study-flashcards` — authors strictly atomic, self-contained, LaTeX-formatted
+  5-second Anki flashcards and publishes them via `publish_flashcards.py`
+  (auto-lint, Postgres queue/storage, `Study::Prerequisites::...` routing, and
+  AnkiConnect push in one shot).
 - `study-grader` — reads answer + key, returns a grade (plus `atom_passed` and
   `refresher_needed`).
+- `study-linker` — low-priority read-only Obsidian wikilink proposer.
 
-All four are pinned to `opencode-go/deepseek-v4.1-flash#max` in their
-frontmatter. If a subagent is unavailable, do the step yourself while preserving
-artifact and key-isolation rules.
+Subagent model & effort profiles live in `../agent_specs/profiles.yaml` (not
+hardcoded inside prompt bodies) so you can switch subscriptions or providers in
+one command (`uv run --project .. python ../scripts/sync_agent_configs.py`). If
+your current harness does not expose a named subagent, do the step directly
+while preserving artifact, lint, and key-isolation rules.
 
 ## Map status vocabulary
 

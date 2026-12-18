@@ -1,0 +1,102 @@
+version: 1
+
+# Single source of truth for subagent model & effort profiles across harnesses.
+# Edit profiles here, then run:
+#   uv run python scripts/sync_agent_configs.py
+# Switch profiles anytime without touching prompt bodies:
+#   uv run python scripts/sync_agent_configs.py --claude-profile claude-opus-low
+#   uv run python scripts/sync_agent_configs.py --opencode-profile deepseek-fast
+
+defaults:
+  claude: claude-opus-balanced
+  opencode: inherit
+
+claude_profiles:
+  claude-opus-balanced:
+    description: Opus at low/medium for writing, grading & planning; fast Sonnet/Haiku for narrow tasks (session capped at medium)
+    session_effort: low
+    max_effort: medium
+    default:
+      model: inherit
+    agents:
+      study-writer:
+        model: opus
+        effort: low
+      study-grader:
+        model: opus
+        effort: medium
+      study-planner:
+        model: opus
+        effort: medium
+      study-flashcards:
+        model: sonnet
+        effort: low
+      study-scout:
+        model: sonnet
+        effort: low
+      study-linker:
+        model: haiku
+        effort: low
+
+  claude-opus-low:
+    description: Opus at low effort everywhere; fast Sonnet/Haiku for narrow tasks (session capped at low)
+    session_effort: low
+    max_effort: low
+    default:
+      model: inherit
+    agents:
+      study-writer:
+        model: opus
+        effort: low
+      study-grader:
+        model: opus
+        effort: low
+      study-planner:
+        model: opus
+        effort: low
+      study-flashcards:
+        model: sonnet
+        effort: low
+      study-scout:
+        model: sonnet
+        effort: low
+      study-linker:
+        model: haiku
+        effort: low
+
+  inherit:
+    description: Inherit active Claude Code session model & effort everywhere (ideal for custom API endpoints / proxies)
+    default:
+      model: inherit
+    agents: {}
+
+opencode_profiles:
+  inherit:
+    description: Inherit whatever model/provider is active in OpenCode (no provider lock-in)
+    default:
+      model: inherit
+    agents: {}
+
+  deepseek-fast:
+    description: "DeepSeek V4.1 Flash at low/medium effort (much faster than #max when off Claude)"
+    default:
+      model: opencode-go/deepseek-v4.1-flash#low
+    agents:
+      study-writer:
+        model: opencode-go/deepseek-v4.1-flash#low
+      study-grader:
+        model: opencode-go/deepseek-v4.1-flash#medium
+      study-planner:
+        model: opencode-go/deepseek-v4.1-flash#medium
+      study-flashcards:
+        model: opencode-go/deepseek-v4.1-flash#low
+      study-scout:
+        model: opencode-go/deepseek-v4.1-flash#low
+      study-linker:
+        model: opencode-go/deepseek-v4.1-flash#low
+
+  deepseek-marin:
+    description: Marin OpenAI-compatible DeepSeek V4.1 Flash endpoint (matches opencode.json)
+    default:
+      model: marin/deepseek-v4.1-flash-1214
+    agents: {}

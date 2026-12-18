@@ -1,0 +1,18 @@
+{
+  "effortLevel": "low",
+  "maxEffortLevel": "medium",
+  "permissions": {
+    "allow": [
+      "Bash(date -Iseconds)",
+      "Bash(uv run --project .. python ../scripts/study_db.py *)",
+      "Bash(uv run --project .. python ../scripts/spec_registry.py *)",
+      "Bash(uv run --project .. python ../scripts/fsrs_scheduler.py *)",
+      "Bash(uv run --project .. python ../scripts/render_vault_views.py *)",
+      "Bash(uv run --project .. python ../scripts/render_diagram.py *)",
+      "Bash(uv run --project .. python ../scripts/render_drill.py *)",
+      "Bash(uv run --project .. python ../scripts/publish_flashcards.py *)",
+      "Bash(uv run --project .. python ../scripts/sync_anki.py *)",
+      "Bash(uv run --project .. python ../scripts/tidy_note.py *)"
+    ]
+  }
+}

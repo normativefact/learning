@@ -1,6 +1,6 @@
 # Start Here — LearningVault
 
-This Obsidian vault is the interactive frontend for the **agent-owned study system** in the parent repository. Open this folder as a vault in **Obsidian**, and run **OpenCode** from `LearningVault/` using `/learn` and `/grade`.
+This Obsidian vault is the interactive frontend for the **agent-owned study system** in the parent repository. Open this folder as a vault in **Obsidian**, and run **Claude Code** or **OpenCode** from `LearningVault/` using `/learn`, `/grade`, and `/drill`.
 
 ---
 
@@ -34,9 +34,9 @@ Once you've looked around and want to study your own subject instead of Meta-Eth
    devenv up -d
    uv run python scripts/db_bootstrap.py
    ```
-5. **Run `/learn` in OpenCode** from inside `LearningVault/`:
+5. **Run `/learn` in Claude Code or OpenCode** from inside `LearningVault/`:
    - The agent will clarify your goal, build a coarse overview + knowledge graph in Postgres, render `views/`, and guide you one check at a time.
-   - Use `/grade` after answering a check (in chat or in the session note) and `/tidy` to collapse older sections.
+   - Use `/grade` after answering a check (in chat or in the session note), `/drill` for interactive barebones fluency warmups, and `/tidy` to collapse older sections.
 
 ---
 
@@ -45,9 +45,9 @@ Once you've looked around and want to study your own subject instead of Meta-Eth
 | Folder / File | Purpose |
 |---|---|
 | `START_HERE.md` | This guide (safe to delete once you're set up). |
-| `AGENTS.md` | Study-agent instructions for OpenCode. |
+| `AGENTS.md` / `CLAUDE.md` | Study-agent instructions (shared by Claude Code, OpenCode, and other agents). |
 | `sessions/` | Learner-facing session notes and answers. |
 | `sources/` | Local source Markdown files (PDFs live in `sources/pdfs/`, git-ignored). |
 | `views/` | **Read-only** Obsidian dashboards rendered from Postgres (`render_vault_views.py`). Do not hand-edit. |
-| `.study/` | Hidden OpenCode state (`goal.md`, `source.md`, `overview.md`, `plan.md`, `queue/`, legacy `keys/`). |
-| `.opencode/` | Slash commands (`/learn`, `/grade`, `/tidy`) and subagent prompts (`study-scout`, `study-planner`, `study-writer`, `study-grader`, `study-linker`). |
+| `.study/` | Hidden study state (`goal.md`, `source.md`, `overview.md`, `plan.md`, `queue/`, legacy `keys/`). |
+| `.claude/` & `.opencode/` | Generated slash commands (`/learn`, `/grade`, `/drill`, `/tidy`) and subagent prompts (`study-scout`, `study-planner`, `study-writer`, `study-flashcards`, `study-grader`, `study-linker`), synced from `../agent_specs/` via `../scripts/sync_agent_configs.py`. |
