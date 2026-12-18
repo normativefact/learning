@@ -140,6 +140,7 @@ Limits**, starting at **T1 A1 (Pinhole projection, $SE(3)$, back-projected rays
 
 ## Revision log
 
+- 2026-12-17: Parked T1 R1 due review `q-03d88041` (front-vs-nadir foreshortening) as non-blocking for T1 A1; learner reported prerequisite gaps in unit normals, focal length/depth, and trig/arctan. Added a quick refresher and will reopen foreshortening in T1 A5 after vector/trig basics are in place.
 - 2026-12-17: Regrouped curriculum into **5 cohesive territories / 22 atoms** under `math-atom-triad` (`domain_specs/roof-measurement.yaml` updated with `anki_opt_in: true`), superseded reskinned Tier 3 check `q-7e037691`, and corrected/removed the inverted front-elevation vs. nadir foreshortening "misconception" note from `q-3f8a2c1d`.
 - 2026-12-17: Online-resources research subagent completed `sources/roof-measurement/online-resources.md` (30 curated resources + top-8 recommendations).
 - 2026-12-17: `q-3f8a2c1d` graded 🟠 0.55 (partial) on T1 R1 conceptual check; moved to atomized Tier 3 plan.

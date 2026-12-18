@@ -425,25 +425,370 @@
 > > - [[sources/roof-measurement/syllabus#Fundamentally Unsolvable (Physical & Information-Theoretic Walls)|Syllabus §4]] — hard occlusion and monocular scale invariance
 > > - `model`/`inferred` — applied workflow details (DLT/SVD, RANSAC/EM VP clustering, cheirality, residual validation) beyond the briefing text
 
-## 05:20 · check · T1 cameras & single-view geometry (Tier 3)
-<!-- item:q-7e037691 kind:check -->
+> [!note]- 05:20 · check · T1 cameras & single-view geometry (Tier 3)
+> <!-- item:q-7e037691 kind:check -->
+>
+> **T1 · Single-view audit (Tier 3 check)**
+>
+> One calibrated, undistorted front-elevation photo shows the twin-gable house, with a garage door known to be **16'×7'** lying on the front facade plane. A colleague proposes a measurement pipeline:
+>
+> 1. detect line segments (LSD) and cluster vanishing points to estimate the horizon;
+> 2. compute a planar homography from the four garage-door corners and rectify the front facade;
+> 3. trace every visible roof-facet outline on the rectified facade, sum the facet areas, and convert pixels to square feet using the garage door (16'×7') as the scale anchor.
+>
+> **A. Prediction with reasoning.** State what this pipeline can recover metric-correctly from the single view and why it still cannot produce trustworthy metric roof-facet area—even with a calibrated camera and the 16'×7' anchor. Separate the geometric reason from the visibility/occlusion issue.
+>
+> **B. Edge case.** Suppose the colleague skips undistortion and runs LSD + vanishing-point clustering directly on raw pixels; roof edges bow slightly near the frame borders. Predict how this error propagates into the horizon/vanishing-point estimate and the facade rectification, and give the fix.
+>
+> **C. Contrasting case.** Suppose instead the only known object is the 36"×80" front door, and it sits on a recessed porch wall set back from the front facade plane. Predict how far the metric anchor propagates, why using that door's four corners to rectify/scale the front facade fails, and what additional datum or condition would restore metric measurement of the facade.
+>
+> ### Your answer
+> <!-- answer:q-7e037691 -->
+> A:
+> B:
+> C:
 
-**T1 · Single-view audit (Tier 3 check)**
+> [!warning]- 🟠 13:55 · check · T1 R1 active review — front elevation vs. nadir foreshortening
+> <!-- item:q-03d88041 kind:check presented:2026-12-17T08:25:39Z -->
+>
+> > [!warning] Physics correction
+> > The earlier `we-t1-001` worked example stated the front-elevation foreshortening ranking backwards. The reliable test is the vector formula below: compute each dot product directly rather than relying on that sentence.
+>
+> **T1 R1 · Foreshortening active review — front elevation vs. nadir**
+>
+> World axes: $x$ right, $y$ away from a horizontal front camera, $z$ up. A front-facing roof slope rising away from the camera has unit normal
+> $$\mathbf{n}=(0,\,-\sin\theta,\,\cos\theta),\qquad \theta=\arctan\!\left(\frac{\text{rise}}{\text{run}}\right).$$
+> Compare two front-facing slopes: **4/12** (rise/run $=4/12$) and **10/12** (rise/run $=10/12$). For a pinhole image,
+> $$A_{\text{proj}}\propto \frac{f^{2}}{Z^{2}}\,A_{\text{true}}\,|\mathbf{n}\cdot\mathbf{v}|.$$
+> Assume equal true areas $A_{\text{true}}$, equal focal length $f$, and equal distance $Z$ for the comparison. Consider two views:
+> - **Front horizontal camera:** looking toward the roof, $\mathbf{v}_{\text{front}}=(0,1,0)$.
+> - **Nadir camera:** looking straight down, $\mathbf{v}_{\text{nadir}}=(0,0,-1)$.
+>
+> **A. Numeric factors and ranking.** Compute $|\mathbf{n}\cdot\mathbf{v}|$ to three decimal places for both the 4/12 and 10/12 slopes in both views. State which pitch is more foreshortened in each view.
+>
+> **B. Geometry and single-view limit.** Explain geometrically why the more-foreshortened pitch reverses between the front and nadir views. Then state one single-view reason—distinct from foreshortening—that a front photo still cannot yield a trustworthy full roof takeoff even after foreshortening is corrected.
+>
+> ### Your answer
+> <!-- answer:q-03d88041 -->
+> A:
+> B:
+>
+> > [!quote]- Sources
+> > - [[sources/roof-measurement/syllabus#3. The 2D-to-3D Problem: Coarse Picture & Progressive Syllabus|Syllabus §3]] — foreshortening across differing roof pitches
+> > - `model`/`inferred` — vector foreshortening algebra and the front-vs-nadir dot-product comparison
 
-One calibrated, undistorted front-elevation photo shows the twin-gable house, with a garage door known to be **16'×7'** lying on the front facade plane. A colleague proposes a measurement pipeline:
+> [!note]- 14:12 · refresher · T1 foreshortening basics (parked review)
+> <!-- item:ref-t1-foreshortening-basics kind:refresher -->
+>
+> **Status:** `q-03d88041` is parked. It is not needed to start T1 A1; foreshortening belongs in T1 A5. Learner reported gaps in unit normals, focal length/depth, and trig/arctan—this refresher removes those blockers without asking another question.
+>
+> - **Vector / unit vector:** an arrow with direction and length; a *unit* vector is the same arrow scaled to length 1, so it records direction only.
+> - **Normal / unit normal:** the arrow sticking straight out of a surface (perpendicular to it). A roof normal says which way the roof faces; “unit” means we rescaled it to length 1.
+> - **$f$ and $Z$:** $f$ is the camera’s focal length in pixels; $Z$ is distance from the camera to the surface. The $f^2/Z^2$ factor is just ordinary perspective scaling—farther surfaces produce smaller pixels.
+> - **Slope → angle:** “rise/run” is the slope ratio. $\theta=\arctan(\text{rise}/\text{run})$ converts that ratio to an angle: 4/12 gives 1/3 → about 18.4°, and 10/12 gives 5/6 → about 39.8°.
+> - **$\sin$ and $\cos$:** in a right triangle, $\sin\theta=\text{opposite}/\text{hypotenuse}$ and $\cos\theta=\text{adjacent}/\text{hypotenuse}$. No memorized table is needed here; the camera/view geometry determines the ratio.
+> - **Dot product $|\mathbf{n}\cdot\mathbf{v}|$:** tells how face-on a surface is to the view: 1 = face-on, 0 = edge-on. That single number is the foreshortening factor.
+> - **Takeaway:** a horizontal front camera sees shallow roofs closer to edge-on (more compressed); a nadir camera sees steep roofs closer to edge-on (more compressed). The exact ranking follows from the dot products when we reach T1 A5.
+>
+> > [!quote]- Sources
+> > - [[sources/roof-measurement/syllabus#3. The 2D-to-3D Problem: Coarse Picture & Progressive Syllabus|Syllabus §3]] — foreshortening across differing roof pitches
+> > - `model`/`inferred` — elementary vector/trig refresher
 
-1. detect line segments (LSD) and cluster vanishing points to estimate the horizon;
-2. compute a planar homography from the four garage-door corners and rectify the front facade;
-3. trace every visible roof-facet outline on the rectified facade, sum the facet areas, and convert pixels to square feet using the garage door (16'×7') as the scale anchor.
+> [!note]- 14:19 · pre-check · T1 A1 pinhole projection & scale *(superseded by `pre-4c9e2a7b`)*
+> <!-- item:pre-bb5c5780 kind:pre-check presented:2026-12-17T08:49:26Z status:superseded -->
+>
+> **T1 A1 pre-check · pinhole projection & scale**
+>
+> A pinhole camera has focal length $f=1000$ px and principal point $(c_x,c_y)=(500,400)$; it points straight along $+Z$, with image $x$ right and $y$ down. For a standard pinhole camera,
+> $$(u,v)=\left(f\frac{X}{Z}+c_x,\; f\frac{Y}{Z}+c_y\right).$$
+> A window corner is at camera coordinates $(X,Y,Z)=(2,-1,10)$ m.
+>
+> **A.** Compute its pixel $(u,v)$.
+>
+> **B.** Now make a 1:2 miniature of the whole scene—shrink every world point and the camera translation by a factor of 2, keeping the same camera intrinsics. Compute the new pixel for the corresponding corner. What does this tell you about whether one image can reveal absolute size, and name one extra datum that would break the ambiguity.
+>
+> ### Your answer
+> <!-- answer:pre-bb5c5780 -->
+> A:
+> B:
+>
+> > [!quote]- Sources
+> > - [[sources/roof-measurement/syllabus#3. The 2D-to-3D Problem: Coarse Picture & Progressive Syllabus|Syllabus §3]] — pinhole camera model and scale ambiguity
+> > - `model`/`inferred` — standard pinhole equations in camera coordinates
 
-**A. Prediction with reasoning.** State what this pipeline can recover metric-correctly from the single view and why it still cannot produce trustworthy metric roof-facet area—even with a calibrated camera and the 16'×7' anchor. Separate the geometric reason from the visibility/occlusion issue.
+> [!note]- 17:15 · pre-check · T1 A1 pinhole projection & scale
+> <!-- item:pre-4c9e2a7b kind:pre-check presented:2026-12-17T17:15:34Z -->
+>
+> **T1 A1 pre-check · How a camera places a point in a photo, and why size is ambiguous**
+>
+> Picture a simple box camera: light comes through a tiny hole in the front and lands on a flat sheet 10 cm behind the hole, forming an upside-down picture. The camera sits at ground level. Two upright model houses stand on flat ground along the same straight line going out from the hole, one directly behind the other. House 1 is 8 m tall and 40 m from the hole; House 2 is 2 m tall and 10 m from the hole.
+>
+> **A.** Compare where the roof peak of House 1 and the roof peak of House 2 land on the back sheet. Do they land at the same spot, or does one land farther from the sheet's center than the other? Explain your geometric reasoning in plain words.
+>
+> **B.** Suppose you only see the picture on the sheet and are told nothing else about the scene. Can you tell whether it is the 8 m house or the 2 m house? Explain why or why not in plain words.
+>
+> **C.** Name one extra piece of information or object you could add to the setup that would let you settle the house's true size.
+>
+> *(Guessing or writing "no idea" is completely fine—it just sends us straight to the step-by-step explanation.)*
+>
+> ### Your answer
+> <!-- answer:pre-4c9e2a7b -->
+> A: House 1 will land farther *down* from the center of the sheet; you would not be able to distinguish house 2's peak from house 1. The reaosning is that pin hole cameras invert the image that they see because of the direction of light rays they let in. So you'd see house 1 showing itself further down, and then house 2 would show a bit further up; however they will blend together and you won't be able to tell them apart. You would be able to tell them apart if the houses had different 'tells' e.g. color, texture etc. which are detectable in the image.
+>
+> Things unsure about here that might also be tangential/unrelated: It's not clear to me if there would be some point outside that would make it so that it would never appear on the sheet. The first intuition I had was that house one might not even show because of how far it is, or rather that the sheet is actually very tiny. I assumed House 1 would show up for my answer.
+>
+> B: You would not be able to tell which house is which unless there are tiles that would allow you to distinguish between house two's roof and house one's body or roof, whatever comes first between the two. The reasoning for this is the same as the above question's answer, where the way pinhole cameras work makes you lose the depth between house 1 and house 2.
+>
+> C: If you had a known measure or metric of some item which you placed in the picture or the object planes, then you would be able to figure out the house's true size.
+>
+> > [!quote]- Sources
+> > - [[sources/roof-measurement/syllabus#3. The 2D-to-3D Problem: Coarse Picture & Progressive Syllabus|Syllabus §3]] — pinhole camera model and scale ambiguity
+> > - `model`/`inferred` — plain-language geometric framing of projection and scale
 
-**B. Edge case.** Suppose the colleague skips undistortion and runs LSD + vanishing-point clustering directly on raw pixels; roof edges bow slightly near the frame borders. Predict how this error propagates into the horizon/vanishing-point estimate and the facade rectification, and give the fix.
+> [!warning]- 🟠 05:52 · check · T1 A1 Piece 2 — aligned pinhole projection
+> <!-- item:q-3b8e7d21 kind:check presented:2026-12-18T00:22:45Z -->
+>
+> **T1 A1 Piece 2 check · aligned pinhole projection**
+>
+> 1. A camera has $f=0.08$ m, pixel pitch $p=0.00025$ m/px, and principal point $(c_x,c_y)=(320,240)$; the virtual image plane sits at $Z=+f$ with $+X$ right, $+Y$ down, $+Z$ forward. For $P=(-1.5,\,0.9,\,6.0)$ m, compute $(x_v,y_v)$ in metres and its pixel $(u,v)$.
+>
+> 2. A pinhole camera has $f=0.12$ m, pixel pitch $p=0.00030$ m/px, and principal point $(c_x,c_y)=(500,300)$, with upright axes $+X$ right, $+Y$ down. A point at depth $Z=8$ m appears at pixel $(u,v)=(350,420)$. Find its camera-frame $(X,Y)$ and its position $(x_s,y_s)$ on the real sheet at $Z=-f$.
+>
+> ### Your answer
+> <!-- answer:q-3b8e7d21 -->
+> 1: x_v = -80, y_v = 48; u = 240, v = 288
+> 2: X=-3m, x_v = -150, x_s=150; Y= 2.4m, y_v =  120, y_s = -120
+>
+> > [!warning] 🟠 Need review — Score 0.68 · partial
+> > Signs and pixel coordinates are right, and the depth solve for (X,Y) is right. The main slip is units: image-plane coordinates $(x_v,y_v)$ and real-sheet coordinates $(x_s,y_s)$ are physical lengths in metres, not pixel offsets. Convert pixel offsets with the pixel pitch $p$; the real-sheet position is the same physical pair as the virtual plane, inverted through the origin.
 
-**C. Contrasting case.** Suppose instead the only known object is the 36"×80" front door, and it sits on a recessed porch wall set back from the front facade plane. Predict how far the metric anchor propagates, why using that door's four corners to rectify/scale the front facade fails, and what additional datum or condition would restore metric measurement of the facade.
+> [!warning]- 🟠 07:33 · check · T1 A1 Piece 2 — aligned pinhole projection (repair)
+> <!-- item:q-4f7c2a91 kind:check presented:2026-12-18T02:03:25Z -->
+>
+> **T1 A1 Piece 2 repair check · real sheet to pixel**
+>
+> **1.** A pinhole camera has pixel pitch $p=0.00020$ m/px and principal point $(c_x,c_y)=(420,260)$. A point lands on the real sheet at $Z=-f$ at $(x_s,y_s)=(-0.030,\,0.018)$ m, with $+X$ right, $+Y$ down. Find its virtual-plane coordinates at $Z=+f$, $(x_v,y_v)$, in metres, and its pixel $(u,v)$ in px.
+>
+> ### Your answer
+> <!-- answer:q-4f7c2a91 -->
+> 1: x_v = 0.03 m, y_v = -0.018 m; u = 570 px, v = 350 px
+>
+> > [!warning] 🟠 Need review — Score 0.75 · partial
+> > $(x_v,y_v)$ signs and metre units are correct, and $u$ is right. The remaining slip is the vertical sign: $y_v<0$ produces a negative pixel offset, so it must subtract from $c_y$ (moving toward the top of the image); adding its magnitude moves $v$ the wrong way.
+
+> [!warning]- 🟠 07:39 · check · T1 A1 Piece 2 — aligned pinhole projection sign check
+> <!-- item:q-8a6d1e4b kind:check presented:2026-12-18T02:09:46Z -->
+>
+> **T1 A1 Piece 2 sign check · infer principal point**
+>
+> Pixel pitch is $p=0.00025$ m/px, with $+X$ right and $+Y$ down. A point at the virtual plane $Z=+f$ has $(x_v,y_v)=(0.012,\,-0.015)$ m and appears at pixel $(u,v)=(288,\,172)$.
+>
+> **1.** Find the principal point $(c_x,c_y)$ in px.
+>
+> **2.** For another point with $(x_v,y_v)=(-0.005,\,-0.010)$ m, find its pixel $(u,v)$ in px.
+>
+> ### Your answer
+> <!-- answer:q-8a6d1e4b -->
+> 1: c_x = 240 px, c_y = 232 px
+> 2: u = 220 px, v = 228 px
+>
+> > [!warning] 🟠 Need review — Score 0.75 · partial
+> > Principal point and the horizontal pixel coordinate are correct. The vertical coordinate is still off: convert $y_v$ to a signed pixel offset carefully ($\Delta v=y_v/p$; check $p\times\Delta v$ recovers $y_v$), then $v=c_y+\Delta v$. With $y_v<0$, $v$ must come out **smaller** than $c_y$ (above the image center).
+
+> [!success]- 🟢 07:49 · check · T1 A1 Piece 2 — opposite-side rows
+> <!-- item:q-a4e9c2d7 kind:check presented:2026-12-18T02:19:19Z -->
+>
+> **T1 A1 Piece 2 transfer check · opposite-side rows**
+>
+> Pixel pitch is $p=0.00025$ m/px, with $+X$ right, $+Y$ down, and principal point $(c_x,c_y)=(400,\,300)$. Two points on the virtual plane $Z=+f$ have $y_1=-0.010$ m and $y_2=+0.015$ m. Find their pixel rows $v_1$ and $v_2$, and the vertical pixel separation $|v_2-v_1|$.
+>
+> ### Your answer
+> <!-- answer:q-a4e9c2d7 -->
+> 1: v_1 = 260 px
+> 2: v_2 = 360 px
+> 3: |v_2 - v_1| = 100 px
+>
+> Work: $1/p = 1/0.00025 = 4000$ px/m; $y_1=-0.010$ m gives $-40$ px, $y_2=+0.015$ m gives $+60$ px; $v_1=300-40=260$, $v_2=300+60=360$.
+>
+> > [!success] 🟢 Pass — Score 1.00 · correct
+> > All three values are correct: signs, pixel-pitch scaling, and the opposite-side separation, with pixel units.
+
+> [!note]- 07:56 · worked-example · T1 A1 Piece 3 — world-to-camera rigid transform
+> <!-- item:we-t1-a1-piece3 kind:worked-example presented:2026-12-18T02:26:30Z -->
+>
+> **T1 A1 Piece 3 · From world coordinates to camera coordinates (then straight into the pinhole projection)**
+>
+> In Piece 2 the pinhole formula worked in *camera coordinates* $(X_C,Y_C,Z_C)$ with $+X_C$ right, $+Y_C$ down, $+Z_C$ forward: a point at depth $Z_C>0$ lands at
+> $$x_v=f\frac{X_C}{Z_C},\qquad y_v=f\frac{Y_C}{Z_C},\qquad u=c_x+f_{\text{px}}\frac{X_C}{Z_C},\qquad v=c_y+f_{\text{px}}\frac{Y_C}{Z_C}.$$
+> That derivation quietly assumed the camera's axes were **aligned with the world axes**, so that a world point $(X_W,Y_W,Z_W)$ could be used directly as $(X_C,Y_C,Z_C)$. That is false as soon as the camera turns or moves: the same roof corner has different camera coordinates from different camera positions. Piece 3 adds the one missing coordinate change: a rigid motion that carries a world point into the camera frame. Back-projection and scale invariance arrive in later pieces.
+>
+> ### Coordinate frames used here
+>
+> - **World frame ($W$):** origin $O_W$ at the base of the front-left corner of the house; $+X_W$ points right/east along the front facade, $+Y_W$ points vertically up, $+Z_W$ points south/toward the viewer out of the facade. It is right-handed ($+X_W \times +Y_W = +Z_W$), and all lengths are in **metres**.
+> - **Camera frame ($C$):** origin at the camera's pinhole (camera center); $+X_C$ points right in the image, $+Y_C$ points down in the image, $+Z_C$ points forward along the optical axis. It is also right-handed, with the same metre units.
+>
+> Because both frames measure the same physical point with different origins and different axis directions, converting between them must preserve lengths and angles — it can only rotate and translate.
+>
+> ### Familiar-math-first: a rigid motion in coordinates
+>
+> Start with the familiar operation. Suppose you have a point $\mathbf{p}=(x,y,z)$ in the world and you want to know its coordinates after you rotate your axes and shift their origin. First rotate the point coordinates with a $3\times3$ matrix $\mathbf{R}$, then add a vector $\mathbf{t}$:
+> $$\mathbf{p}_C=\mathbf{R}\mathbf{p}_W+\mathbf{t}.$$
+> A rotation matrix in 3D is **orthonormal**:
+> $$\mathbf{R}^\top\mathbf{R}=\mathbf{I},\qquad \mathbf{R}^{-1}=\mathbf{R}^\top,\qquad \det\mathbf{R}=+1.$$
+> The first two say rotations preserve dot products, hence lengths and angles; $\det=+1$ excludes reflections (which would flip handedness, like viewing the world in a mirror). In vision this rigid world-to-camera motion is called an **extrinsic transform**, and its rotation-plus-translation pair is an element of **$SE(3)$** (the special Euclidean group in 3D).
+>
+> > **Convention choice (used consistently below):** the **rows** of $\mathbf{R}$ are the world-frame directions of the camera's three unit axes. Writing $\hat{\mathbf{e}}_{X_C},\hat{\mathbf{e}}_{Y_C},\hat{\mathbf{e}}_{Z_C}$ for those axes expressed in world coordinates, the camera coordinate of a world point $\mathbf{X}_W$ is the projection of $\mathbf{X}_W$ onto each camera axis:
+> > $$\mathbf{X}_C=\begin{pmatrix}\hat{\mathbf{e}}_{X_C}^{\top}\\[2pt]\hat{\mathbf{e}}_{Y_C}^{\top}\\[2pt]\hat{\mathbf{e}}_{Z_C}^{\top}\end{pmatrix}\mathbf{X}_W.$$
+> > Equivalently, the **columns** of $\mathbf{R}$ are the camera-frame coordinates of the world axes, and they are *not* the same list as the rows unless $\mathbf{R}=\mathbf{R}^\top$. If you remember which one you chose, sign errors disappear.
+>
+> ### Rosetta Stone
+>
+> | Domain term / symbol | Familiar math underneath |
+> | --- | --- |
+> | Rigid motion / pose | Rotate then translate: $\mathbf{X}_C=\mathbf{R}\mathbf{X}_W+\mathbf{t}$; preserves distances and angles |
+> | Rotation matrix $\mathbf{R}$ | Orthogonal matrix: $\mathbf{R}^\top\mathbf{R}=\mathbf{I}$, $\det\mathbf{R}=+1$; rows are camera-axis directions in world coordinates |
+> | Translation $\mathbf{t}$ | Vector added after rotation; it is *not* the camera's position in the world |
+> | Extrinsic transform | The world-to-camera rigid map $(\mathbf{R},\mathbf{t})$ |
+> | Camera center $\mathbf{C}_W$ | World position of the pinhole: $\mathbf{C}_W=-\mathbf{R}^\top\mathbf{t}$ |
+> | Camera frame coordinates $\mathbf{X}_C$ | Components of $\mathbf{X}_W-\mathbf{C}_W$ along the camera's three axes |
+> | Homogeneous coordinates | Add a 4th component $1$: $\tilde{\mathbf{X}}=(\mathbf{X},1)^\top$, so rotation + translation becomes one matrix multiply |
+> | $SE(3)$ | Group of $4\times4$ rigid-transform matrices $\begin{pmatrix}\mathbf{R}&\mathbf{t}\\ \mathbf{0}^\top&1\end{pmatrix}$ |
+>
+> ### Why the camera center is $-\mathbf{R}^\top\mathbf{t}$
+>
+> Where in the world is the camera's own pinhole? The camera center has camera coordinates $\mathbf{X}_C=\mathbf{0}$ (it is the origin of the camera frame). Solve
+> $$\mathbf{0}=\mathbf{R}\mathbf{X}_W+\mathbf{t}\quad\Longrightarrow\quad \mathbf{R}\mathbf{X}_W=-\mathbf{t}\quad\Longrightarrow\quad \mathbf{C}_W=-\mathbf{R}^\top\mathbf{t}.$$
+> Substitute $\mathbf{t}=-\mathbf{R}\mathbf{C}_W$ back into the transform:
+> $$\mathbf{X}_C=\mathbf{R}\mathbf{X}_W-\mathbf{R}\mathbf{C}_W=\mathbf{R}\bigl(\mathbf{X}_W-\mathbf{C}_W\bigr).$$
+> So the camera only cares about the **relative displacement** $\mathbf{X}_W-\mathbf{C}_W$ from the camera center to the point, expressed in camera axes. Moving the camera by a vector $\Delta$ changes $\mathbf{C}_W$ and $\mathbf{t}$ together; translating the whole world and camera by the same $\Delta$ leaves $\mathbf{X}_C$ untouched.
+>
+> ### $4\times4$ homogeneous form and frame chains
+>
+> Using homogeneous vectors $\tilde{\mathbf{X}}_W=(\mathbf{X}_W,1)^\top$ and $\tilde{\mathbf{X}}_C=(\mathbf{X}_C,1)^\top$, the same map is one matrix product:
+> $$\tilde{\mathbf{X}}_C=\mathbf{T}_{CW}\tilde{\mathbf{X}}_W,\qquad \mathbf{T}_{CW}=\begin{pmatrix}\mathbf{R}&\mathbf{t}\\ \mathbf{0}^\top&1\end{pmatrix}\in SE(3).$$
+> Because $\mathbf{R}^{-1}=\mathbf{R}^\top$, the inverse map (camera back to world) is
+> $$\mathbf{T}_{CW}^{-1}=\mathbf{T}_{WC}=\begin{pmatrix}\mathbf{R}^\top&-\mathbf{R}^\top\mathbf{t}\\ \mathbf{0}^\top&1\end{pmatrix}.$$
+> For a **chain** of frames, say world $\to$ vehicle $\to$ camera,
+> $$\tilde{\mathbf{X}}_V=\mathbf{T}_{VW}\tilde{\mathbf{X}}_W,\qquad \tilde{\mathbf{X}}_C=\mathbf{T}_{CV}\tilde{\mathbf{X}}_V,$$
+> so
+> $$\tilde{\mathbf{X}}_C=\mathbf{T}_{CV}\mathbf{T}_{VW}\tilde{\mathbf{X}}_W.$$
+> Order matters: the transform nearest the point acts **first** (rightmost matrix). The vehicle pose appears on the left of $\mathbf{T}_{VW}$ when composing; if someone writes $\mathbf{T}_{VW}\mathbf{T}_{CV}$ the chain is backwards. Expanding the blocks gives
+> $$\mathbf{T}_{CV}\mathbf{T}_{VW}=\begin{pmatrix}\mathbf{R}_{CV}\mathbf{R}_{VW}&\mathbf{R}_{CV}\mathbf{t}_{VW}+\mathbf{t}_{CV}\\ \mathbf{0}^\top&1\end{pmatrix}.$$
+>
+> ### Fully worked numeric example
+>
+> Take the concrete camera already used in Piece 2:
+> $$f=0.08\text{ m},\qquad p=0.00025\text{ m/px},\qquad (c_x,c_y)=(320,240)\text{ px}.$$
+> Thus $f_{\text{px}}=f/p=0.08/0.00025=320\text{ px}$.
+>
+> **Camera pose in the world.** Let the camera point east along the world $+X_W$ axis, with its image $+Y_C$ pointing down (world $-Y_W$). Then the camera axes expressed in world coordinates are
+> $$\hat{\mathbf{e}}_{X_C}=+\hat{\mathbf{Z}}_W=(0,0,1),\qquad \hat{\mathbf{e}}_{Y_C}=-\hat{\mathbf{Y}}_W=(0,-1,0),\qquad \hat{\mathbf{e}}_{Z_C}=+\hat{\mathbf{X}}_W=(1,0,0),$$
+> which is a $90^\circ$ rotation about the world $Y$-axis (a yaw). Place the pinhole at
+> $$\mathbf{C}_W=(-1,\,2,\,3)\text{ m}.$$
+> Using the row convention,
+> $$\mathbf{R}=\begin{pmatrix}0&0&1\\0&-1&0\\1&0&0\end{pmatrix},\qquad \mathbf{t}=-\mathbf{R}\mathbf{C}_W.$$
+> Compute $\mathbf{R}\mathbf{C}_W=(3,\,-2,\,-1)^\top$, so
+> $$\mathbf{t}=(-3,\,2,\,1)^\top\text{ m}.$$
+> The block matrix is therefore
+> $$\mathbf{T}_{CW}=\begin{pmatrix}0&0&1&-3\\0&-1&0&2\\1&0&0&1\\0&0&0&1\end{pmatrix}.$$
+>
+> **Check orthonormality and handedness.**
+> $$\mathbf{R}^\top\mathbf{R}=\begin{pmatrix}0&0&1\\0&-1&0\\1&0&0\end{pmatrix}^2=\mathbf{I},\qquad \det\mathbf{R}=+1.$$
+> The rows are mutually perpendicular unit vectors — a pure rotation, no scaling or mirror flip.
+>
+> **Apply it to a roof corner.** Let the world-frame roof corner be
+> $$\mathbf{P}_W=(4,\,3,\,1)\text{ m}.$$
+> First rotate:
+> $$\mathbf{R}\mathbf{P}_W=\begin{pmatrix}P_{W,z}\\-P_{W,y}\\P_{W,x}\end{pmatrix}=\begin{pmatrix}1\\-3\\4\end{pmatrix}\text{ m},$$
+> then translate:
+> $$\mathbf{P}_C=\mathbf{R}\mathbf{P}_W+\mathbf{t}=\begin{pmatrix}1\\-3\\4\end{pmatrix}+\begin{pmatrix}-3\\2\\1\end{pmatrix}=\begin{pmatrix}-2\\-1\\5\end{pmatrix}\text{ m}.$$
+> Check the camera-center form directly: $\mathbf{P}_W-\mathbf{C}_W=(4-(-1),\,3-2,\,1-3)=(5,1,-2)^\top$, and
+> $$\mathbf{R}(\mathbf{P}_W-\mathbf{C}_W)=\begin{pmatrix}-2\\-1\\5\end{pmatrix}=\mathbf{P}_C.$$
+> Both routes agree. Since $Z_C=5\text{ m}>0$, the corner is **5 m in front of the camera** (along $+X_W$, the camera's viewing direction). The sign of the other two components also matches the picture: $X_C=-2<0$ means the corner appears **left** of the optical axis (it lies north of the camera's south-pointing image-right axis), and $Y_C=-1<0$ means it appears **above** the image center (it is 1 m below the camera in world height, so along the camera's downward $+Y_C$ axis it is at $-1$).
+>
+> ![Piece 3: World frame vs. rotated camera frame (top view)](/tmp/study-diagrams/t1-a1-piece3-rigid-frames.png)
+>
+> **Project with the Piece 2 pinhole formula.** Now use $(X_C,Y_C,Z_C)=(-2,-1,5)$ in the camera frame:
+> $$x_v=f\frac{X_C}{Z_C}=0.08\cdot\frac{-2}{5}=-0.032\text{ m},\qquad y_v=f\frac{Y_C}{Z_C}=0.08\cdot\frac{-1}{5}=-0.016\text{ m}.$$
+> Notice these are physical image-plane coordinates in **metres**, not pixels. Convert with the pixel pitch / focal length in pixels:
+> $$u=c_x+f_{\text{px}}\frac{X_C}{Z_C}=320+320\cdot\frac{-2}{5}=320-128=192\text{ px},$$
+> $$v=c_y+f_{\text{px}}\frac{Y_C}{Z_C}=240+320\cdot\frac{-1}{5}=240-64=176\text{ px}.$$
+> Sanity check the signs: $X_C<0$ gives $u<c_x$, so the point is left of center; $Y_C<0$ gives $v<c_y$, so the point is above center. If you had skipped the rigid transform and plugged $(X_W,Y_W,Z_W)=(4,3,1)$ directly into Piece 2, you would get $u=320+320(4/1)=1600$ and $v=240+320(3/1)=1200$, which are completely wrong — the camera is not at the world origin and is not looking along $+Z_W$. That is exactly the failure Piece 3 fixes.
+>
+> **Camera center and round-trip checks.**
+> $$-\mathbf{R}^\top\mathbf{t}=-\mathbf{R}\mathbf{t}=-\begin{pmatrix}1\\-2\\-3\end{pmatrix}=\begin{pmatrix}-1\\2\\3\end{pmatrix}\text{ m}=\mathbf{C}_W.$$
+> The inverse round-trip recovers the roof corner:
+> $$\mathbf{P}_W=\mathbf{R}^\top(\mathbf{P}_C-\mathbf{t})=\begin{pmatrix}0&0&1\\0&-1&0\\1&0&0\end{pmatrix}\begin{pmatrix}1\\-3\\4\end{pmatrix}=\begin{pmatrix}4\\3\\1\end{pmatrix}\text{ m}.$$
+>
+> ### Frame-chain composition, numerically
+>
+> Put a vehicle frame between world and camera to see the order in action. Let the vehicle frame have origin $\mathbf{O}_V=(2,0,6)\text{ m}$ in world coordinates and axes in world coordinates
+> $$\hat{\mathbf{e}}_{X_V}=+\hat{\mathbf{X}}_W,\qquad \hat{\mathbf{e}}_{Y_V}=+\hat{\mathbf{Z}}_W,\qquad \hat{\mathbf{e}}_{Z_V}=-\hat{\mathbf{Y}}_W,$$
+> so
+> $$\mathbf{R}_{VW}=\begin{pmatrix}1&0&0\\0&0&1\\0&-1&0\end{pmatrix},\qquad \mathbf{t}_{VW}=-\mathbf{R}_{VW}\mathbf{O}_V=(-2,-6,0)^\top.$$
+> Check: $\mathbf{R}_{VW}^\top\mathbf{R}_{VW}=\mathbf{I}$ and $\det\mathbf{R}_{VW}=+1$. For the camera mounted on this vehicle, the camera axes expressed in vehicle coordinates are
+> $$\hat{\mathbf{e}}_{X_C}=\hat{\mathbf{e}}_{Y_V},\qquad \hat{\mathbf{e}}_{Y_C}=\hat{\mathbf{e}}_{Z_V},\qquad \hat{\mathbf{e}}_{Z_C}=\hat{\mathbf{e}}_{X_V},$$
+> giving
+> $$\mathbf{R}_{CV}=\begin{pmatrix}0&1&0\\0&0&1\\1&0&0\end{pmatrix}.$$
+> The camera center in vehicle coordinates is $\mathbf{C}_V=\mathbf{R}_{VW}(\mathbf{C}_W-\mathbf{O}_V)=(-3,-3,-2)^\top\text{ m}$, so
+> $$\mathbf{t}_{CV}=-\mathbf{R}_{CV}\mathbf{C}_V=(3,2,3)^\top\text{ m}.$$
+> Compose the two transforms:
+> $$\mathbf{R}_{CV}\mathbf{R}_{VW}=\begin{pmatrix}0&0&1\\0&-1&0\\1&0&0\end{pmatrix}=\mathbf{R}_{CW},$$
+> $$\mathbf{R}_{CV}\mathbf{t}_{VW}+\mathbf{t}_{CV}=\begin{pmatrix}0&1&0\\0&0&1\\1&0&0\end{pmatrix}\begin{pmatrix}-2\\-6\\0\end{pmatrix}+\begin{pmatrix}3\\2\\3\end{pmatrix}=\begin{pmatrix}-6\\0\\-2\end{pmatrix}+\begin{pmatrix}3\\2\\3\end{pmatrix}=\begin{pmatrix}-3\\2\\1\end{pmatrix}=\mathbf{t}_{CW}.$$
+> The composed blocks equal the single world-to-camera transform from above. Applying the chain to the same roof corner confirms it:
+> $$\mathbf{P}_V=\mathbf{R}_{VW}\mathbf{P}_W+\mathbf{t}_{VW}=(4,1,-3)+(-2,-6,0)=(2,-5,-3)^\top\text{ m},$$
+> $$\mathbf{P}_C=\mathbf{R}_{CV}\mathbf{P}_V+\mathbf{t}_{CV}=(-5,-3,2)+(3,2,3)=(-2,-1,5)^\top\text{ m}.$$
+> The camera center through the chain is also consistent: $\mathbf{C}_V-\mathbf{t}_{VW}=(-3,-3,-2)-(-2,-6,0)=(-1,3,-2)$, and $\mathbf{R}_{VW}^\top(-1,3,-2)=(-1,2,3)^\top=\mathbf{C}_W$. If you had multiplied $\mathbf{T}_{VW}\mathbf{T}_{CV}$ instead of $\mathbf{T}_{CV}\mathbf{T}_{VW}$, you would not recover either the pose or the point.
+>
+> ### Assumptions and scope
+>
+> - **Rigid camera and scene:** $\mathbf{R}$ is fixed orthonormal with no scale and no shear; the camera and house do not deform between frames.
+> - **Pinhole, no lens distortion:** the Piece 2 projection equations apply after the rigid transform; radial/tangential distortion is a later calibration topic.
+> - **Point in front of camera:** require $Z_C>0$. A point with $Z_C\le 0$ is behind the pinhole and is not imaged by the standard pinhole equation.
+> - **Units:** world and camera coordinates are in metres; $x_v,y_v$ are metres on the virtual image plane; $u,v,c_x,c_y$ are pixels; $f_{\text{px}}=f/p$ has units px. Never add metres directly to pixels without converting through $p$ or $f_{\text{px}}$.
+> - **Out of scope here:** back-projected rays ($\mathbf{K}^{-1}$), the scale-invariance proof $(\lambda\mathbf{X},\lambda\mathbf{t})$, vanishing points, homographies, and lens distortion belong to later pieces/atoms.
+>
+> ### Sanity checks, edge cases, and common traps
+>
+> - **Identity / aligned check:** if $\mathbf{R}=\mathbf{I}$ and $\mathbf{t}=\mathbf{0}$, then $\mathbf{X}_C=\mathbf{X}_W$, recovering the aligned Piece 2 case. A pure translation with $\mathbf{R}=\mathbf{I}$ gives $\mathbf{X}_C=\mathbf{X}_W-\mathbf{C}_W$.
+> - **Far point limit:** if $Z_C\to\infty$ while $X_C,Y_C$ stay finite, then $X_C/Z_C\to 0$ and $Y_C/Z_C\to 0$, so $(u,v)\to(c_x,c_y)$ — distant points collapse near the principal point even if the camera is rotated.
+> - **Length preservation:** $\|\mathbf{R}\mathbf{v}\|^2=(\mathbf{R}\mathbf{v})^\top(\mathbf{R}\mathbf{v})=\mathbf{v}^\top\mathbf{R}^\top\mathbf{R}\mathbf{v}=\mathbf{v}^\top\mathbf{v}$; a rigid transform cannot rescale distances.
+> - **Trap 1 — wrong order of rotation and translation:** $\mathbf{R}\mathbf{X}_W+\mathbf{t}\ne\mathbf{R}(\mathbf{X}_W+\mathbf{t})=\mathbf{R}\mathbf{X}_W+\mathbf{R}\mathbf{t}$. The translation is applied *after* rotation, in camera coordinates; $\mathbf{t}$ is not the world position of the camera.
+> - **Trap 2 — confusing rows and columns:** using the transpose convention without transposing gives sign/axis errors. With rows = camera axes in world coordinates, $\mathbf{X}_C=\mathbf{R}\mathbf{X}_W+\mathbf{t}$. If you instead store columns as camera axes in world coordinates, then the rotation you multiply by is $\mathbf{R}^\top$.
+> - **Trap 3 — inverse transpose error:** the inverse of $(\mathbf{R},\mathbf{t})$ is $(\mathbf{R}^\top,-\mathbf{R}^\top\mathbf{t})$, not $(\mathbf{R},-\mathbf{t})$ and not $(\mathbf{R}^\top,-\mathbf{R}^\top\mathbf{t})^\top$ in the wrong order.
+> - **Trap 4 — forgetting the camera center:** deriving $\mathbf{C}_W$ as $+\mathbf{t}$ or $+\mathbf{R}^\top\mathbf{t}$ is a sign error; solve $\mathbf{0}=\mathbf{R}\mathbf{C}_W+\mathbf{t}$ to get $\mathbf{C}_W=-\mathbf{R}^\top\mathbf{t}$.
+> - **Trap 5 — using world coordinates directly:** $(X_W,Y_W,Z_W)$ are only camera coordinates when the camera is at the world origin with aligned axes; once rotated/translated, always apply $\mathbf{R}\mathbf{X}_W+\mathbf{t}$ first.
+> - **Trap 6 — letting $\det\mathbf{R}=-1$:** an orthonormal matrix with determinant $-1$ is a reflection, not a physical rotation; it reverses handedness and gives mirrored camera coordinates.
+> - **Trap 7 — applying frame-chain matrices left-to-right:** act right-to-left on a point; composition of world→vehicle→camera is $\mathbf{T}_{CV}\mathbf{T}_{VW}$, not $\mathbf{T}_{VW}\mathbf{T}_{CV}$.
+>
+> ### What would change if…
+>
+> Suppose the camera moves 1 m east to $\mathbf{C}_W'=(0,2,3)$ while keeping the same orientation $\mathbf{R}$. Then $\mathbf{t}'=-\mathbf{R}\mathbf{C}_W'=(-3,2,0)$, and the roof corner becomes
+> $$\mathbf{P}_C'=\mathbf{R}\mathbf{P}_W+\mathbf{t}'=\begin{pmatrix}1\\-3\\4\end{pmatrix}+\begin{pmatrix}-3\\2\\0\end{pmatrix}=\begin{pmatrix}-2\\-1\\4\end{pmatrix}\text{ m}.$$
+> The point is now closer ($Z_C'=4$ instead of $5$), so it projects farther from the center: $u'=320+320(-2/4)=160$ px and $v'=240+320(-1/4)=160$ px. Moving the camera changes the relative vector $\mathbf{X}_W-\mathbf{C}_W$ and therefore the pixel; equivalently, if an extra intermediate frame is inserted, the chain simply gains one more product on the correct side, and deleting the intermediate frame must return the same $\mathbf{T}_{CW}$.
+>
+> > [!quote]- Sources
+> > - [[sources/roof-measurement/syllabus#3. The 2D-to-3D Problem: Coarse Picture & Progressive Syllabus|Syllabus §3]] — pinhole camera model, homogeneous transforms, and the projection form $\mathbf{K}[\mathbf{R}\mid\mathbf{t}]$
+> > - `model`/`inferred` — explicit frame axes, numeric rotation/translation example, $SE(3)$ block composition, and inverse/camera-center algebra derived from the standard rigid-transform definition
+> > - `model`/`inferred` — Piece 2 aligned pinhole equations $x_v=fX_C/Z_C$, $y_v=fY_C/Z_C$, $u=c_x+f_{\text{px}}X_C/Z_C$, $v=c_y+f_{\text{px}}Y_C/Z_C$ applied after the rigid transform
+
+## 19:50 · check · T1 A1 Piece 3 — recover the camera, then project
+<!-- item:q-4d37bc10 kind:check presented:2026-12-18T19:50:00+05:30 -->
+
+**T1 A1 Piece 3 · Check — recover the camera, then project**
+
+World frame as in the worked example: $+X_W$ east along the facade, $+Y_W$ up, $+Z_W$ south (out of the facade toward the street), metres. Camera frame: $+X_C$ right, $+Y_C$ down, $+Z_C$ forward. Convention: $\mathbf{X}_C=\mathbf{R}\mathbf{X}_W+\mathbf{t}$, rows of $\mathbf{R}$ = camera axes in world coordinates.
+
+A drone camera stands south of the house, level, looking straight north at the facade. A calibration log offers two candidate rotations:
+$$\mathbf{R}_a=\begin{pmatrix}1&0&0\\0&-1&0\\0&0&-1\end{pmatrix},\qquad \mathbf{R}_b=\begin{pmatrix}1&0&0\\0&1&0\\0&0&-1\end{pmatrix},\qquad \mathbf{t}=\begin{pmatrix}-2\\1.5\\10\end{pmatrix}\ \text{m}.$$
+Intrinsics: focal length $f=0.05$ m, pixel pitch $p=0.0001$ m/px, image centre $(c_x,c_y)=(400,300)$ px.
+
+1. Exactly one of $\mathbf{R}_a,\mathbf{R}_b$ is a valid rotation for this camera. Which one, and why does the other fail? (Use $\det$ and/or what each row says about where the camera's "down" axis points.)
+2. Using the valid $\mathbf{R}$ and $\mathbf{t}$, find the camera centre $\mathbf{C}_W$ in world coordinates (metres). Does it sit south of the facade ($Z_W>0$)?
+3. A roof-gutter corner is at $\mathbf{P}_W=(4,\,3.5,\,0)$ m. Compute $\mathbf{X}_C$ (m), then its pixel $(u,v)$ (px). State in one phrase whether $v$ is above or below the image centre and why that matches the corner being higher than the camera.
 
 ### Your answer
-<!-- answer:q-7e037691 -->
-A:
-B:
-C:
+<!-- answer:q-4d37bc10 -->
+1:
+2:
+3:
