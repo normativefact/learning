@@ -31,10 +31,11 @@ ROLE_MAP = {
 }
 
 PREREQ_FLOOR_SQL = """
-WITH RECURSIVE walk(concept_id, required_rung, depth) AS (
-    SELECT %(concept_id)s::text, %(rung)s::rung_level::smallint, 0
+WITH RECURSIVE walk(concept_id, required_rung, depth, path_provisional) AS (
+    SELECT %(concept_id)s::text, %(rung)s::rung_level::smallint, 0, FALSE
     UNION ALL
-    SELECT e.to_concept_id, e.to_rung::smallint, w.depth + 1
+    SELECT e.to_concept_id, e.to_rung::smallint, w.depth + 1,
+           (w.path_provisional OR e.status = 'model_only')
     FROM walk w
     JOIN edges e
       ON e.from_concept_id = w.concept_id
@@ -50,7 +51,8 @@ floors AS (
     SELECT
         w.concept_id, c.title, c.domain, c.is_external, c.status,
         MAX(w.required_rung) AS min_rung,
-        MIN(w.depth) AS min_depth
+        MIN(w.depth) AS min_depth,
+        (c.status = 'model_only' OR BOOL_AND(w.path_provisional)) AS is_provisional
     FROM walk w
     JOIN concepts c ON c.id = w.concept_id
     WHERE NOT w.is_cycle
@@ -58,14 +60,49 @@ floors AS (
       AND w.concept_id <> %(concept_id)s
     GROUP BY w.concept_id, c.title, c.domain, c.is_external, c.status
 ),
+latest_learner AS (
+    SELECT DISTINCT ON (f.concept_id)
+        f.concept_id,
+        se.event_type AS latest_event_type,
+        se.score AS latest_score,
+        se.status_band AS latest_status_band,
+        se.verdict AS latest_verdict
+    FROM floors f
+    JOIN study_events se
+      ON se.concept_id = f.concept_id
+     AND se.event_type IN ('grade', 'self_report', 'floor_flag')
+     AND (
+         (
+             (se.event_type = 'floor_flag'
+              OR se.status_band IN ('red', 'orange')
+              OR (se.score IS NOT NULL AND se.score < 0.75))
+             AND (se.rung IS NULL OR se.rung <= f.min_rung)
+         )
+         OR (
+             (se.event_type <> 'floor_flag'
+              AND (se.status_band = 'green' OR (se.score IS NOT NULL AND se.score >= 0.75)))
+             AND (se.rung IS NULL OR se.rung >= f.min_rung)
+         )
+     )
+    ORDER BY f.concept_id, se.occurred_at DESC, se.id DESC
+),
 cycle_info AS (
     SELECT EXISTS (SELECT 1 FROM walk WHERE is_cycle) AS has_cycle
 )
 SELECT
     ci.has_cycle, f.concept_id, f.title, f.domain,
-    f.is_external, f.status, f.min_rung, f.min_depth
+    f.is_external, f.status, f.min_rung, f.min_depth, f.is_provisional,
+    ll.latest_event_type, ll.latest_score, ll.latest_status_band, ll.latest_verdict,
+    CASE
+        WHEN ll.latest_event_type IS NULL THEN 'unverified'
+        WHEN ll.latest_event_type = 'floor_flag' THEN 'needs_refresher'
+        WHEN ll.latest_status_band = 'green' THEN 'demonstrated'
+        WHEN ll.latest_score IS NOT NULL AND ll.latest_score >= 0.75 THEN 'demonstrated'
+        ELSE 'needs_refresher'
+    END AS learner_state
 FROM cycle_info ci
 LEFT JOIN floors f ON TRUE
+LEFT JOIN latest_learner ll ON ll.concept_id = f.concept_id
 ORDER BY f.min_depth ASC, f.concept_id ASC
 """
 
@@ -217,7 +254,24 @@ def _cmd_prereq_floor(conn: psycopg.Connection, args: argparse.Namespace) -> Any
     ).fetchall()
     has_cycle = bool(rows[0]["has_cycle"]) if rows else False
     floors = [
-        {k: row[k] for k in ("concept_id", "title", "domain", "is_external", "status", "min_rung", "min_depth")}
+        {
+            k: row[k]
+            for k in (
+                "concept_id",
+                "title",
+                "domain",
+                "is_external",
+                "status",
+                "is_provisional",
+                "min_rung",
+                "min_depth",
+                "learner_state",
+                "latest_event_type",
+                "latest_score",
+                "latest_status_band",
+                "latest_verdict",
+            )
+        }
         for row in rows
         if row["concept_id"] is not None
     ]

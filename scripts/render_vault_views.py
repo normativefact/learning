@@ -171,6 +171,9 @@ def _load_snapshot(conn: psycopg.Connection) -> dict[str, Any]:
     events = conn.execute(
         "SELECT * FROM study_events ORDER BY occurred_at DESC, id DESC"
     ).fetchall()
+    items = conn.execute(
+        "SELECT id, concept_id, rung, atomicity, kind, status FROM items"
+    ).fetchall()
     return {
         "db": db_name,
         "concepts": concepts,
@@ -178,6 +181,7 @@ def _load_snapshot(conn: psycopg.Connection) -> dict[str, Any]:
         "edges": edges,
         "evidence": evidence,
         "events": events,
+        "items": items,
     }
 
 
@@ -319,10 +323,92 @@ def _render_domain_map(
     return "".join(lines)
 
 
-def _render_domain_progress(db: str, domain: str, events: list[dict[str, Any]]) -> str:
+def _progress_bar(done: int, total: int, width: int = 22) -> str:
+    if total <= 0:
+        return ""
+    filled = max(0, min(width, round(width * done / total)))
+    return "█" * filled + "░" * (width - filled)
+
+
+def _render_course_progress(
+    concepts: list[dict[str, Any]],
+    edges_out: dict[str, list[dict[str, Any]]],
+    events: list[dict[str, Any]],
+    item_kind_by_id: dict[str, str],
+) -> str:
+    atoms = [c for c in concepts if c["kind"] == "atom"]
+    if not atoms:
+        return ""
+    atom_ids = {a["id"] for a in atoms}
+
+    territory_of: dict[str, str] = {}
+    territories = [c for c in concepts if c["zoom"] == 1]
+    for t in territories:
+        for e in edges_out.get(t["id"], []):
+            if e["kind"] == "contains" and e["to_concept_id"] in atom_ids:
+                territory_of[e["to_concept_id"]] = t["id"]
+
+    passed: set[str] = set()
+    passing_kinds = {"check", "mix-check", "capstone", "code"}
+    for e in events:
+        if e["event_type"] != "grade" or e["score"] is None:
+            continue
+        cid = e["concept_id"]
+        if cid not in atom_ids or e["score"] <= 0.75:
+            continue
+        if item_kind_by_id.get(e["item_id"] or "") in passing_kinds:
+            passed.add(cid)
+
+    total = len(atoms)
+    done = len(passed)
+    pct = round(100 * done / total) if total else 0
+    lines = ["## Course Progress\n\n"]
+    lines.append(
+        f"**Atoms passed:** **{done} / {total}** · **{total - done} remaining** · "
+        f"`{_progress_bar(done, total)}` **{pct}%**\n\n"
+    )
+
+    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for atom in atoms:
+        grouped[territory_of.get(atom["id"], "other")].append(atom)
+    known_territories = [t for t in territories if grouped.get(t["id"])]
+
+    lines.append("| Territory | Passed | Remaining | Progress |\n")
+    lines.append("|---|---:|---:|---|\n")
+    for t in known_territories:
+        kids = grouped[t["id"]]
+        t_done = sum(1 for k in kids if k["id"] in passed)
+        t_total = len(kids)
+        t_pct = round(100 * t_done / t_total) if t_total else 0
+        lines.append(
+            f"| {t['title'].replace('|', '\\|')} | {t_done} / {t_total} "
+            f"| {t_total - t_done} | `{_progress_bar(t_done, t_total, width=10)}` {t_pct}% |\n"
+        )
+    other = grouped.get("other", [])
+    if other:
+        o_done = sum(1 for k in other if k["id"] in passed)
+        o_total = len(other)
+        o_pct = round(100 * o_done / o_total) if o_total else 0
+        lines.append(
+            f"| Other atoms | {o_done} / {o_total} | {o_total - o_done} "
+            f"| `{_progress_bar(o_done, o_total, width=10)}` {o_pct}% |\n"
+        )
+    lines.append("\n")
+    return "".join(lines)
+
+
+def _render_domain_progress(
+    db: str,
+    domain: str,
+    events: list[dict[str, Any]],
+    concepts: list[dict[str, Any]],
+    edges_out: dict[str, list[dict[str, Any]]],
+    item_kind_by_id: dict[str, str],
+) -> str:
     slug = _safe_domain_slug(domain)
     lines = [BANNER.format(db=db), f"# {domain} — Study Progress\n\n"]
     lines.append(f"← [[views/index|All domains]] · [[views/{slug}/map|Knowledge Map]]\n\n")
+    lines.append(_render_course_progress(concepts, edges_out, events, item_kind_by_id))
 
     if not events:
         lines.append("_No study events logged in Postgres yet for this domain._\n")
@@ -429,6 +515,8 @@ def render_views(
         if ev["target_type"] in ("concept", "concept_rung"):
             ev_by_c[ev["target_id"]].append(ev)
 
+    item_kind_by_id = {i["id"]: i["kind"] for i in snap["items"]}
+
     events_by_dom: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for e in snap["events"]:
         cid = e["concept_id"]
@@ -479,7 +567,12 @@ def render_views(
                 heading_cache=heading_cache,
             ),
         )
-        _atomic_write(prog_path, _render_domain_progress(snap["db"], dom, events_by_dom[dom]))
+        _atomic_write(
+            prog_path,
+            _render_domain_progress(
+                snap["db"], dom, events_by_dom[dom], concepts_by_dom[dom], edges_out, item_kind_by_id
+            ),
+        )
         written.extend([str(map_path), str(prog_path)])
 
     return {"database": snap["db"], "out_dir": str(out_dir), "domains": target_domains, "files_written": written}

@@ -17,8 +17,10 @@ inputs:
   - prior_items
 outputs:
   - refresher_note
+  - drill_artifact
   - pre_check_item
   - worked_example_note
+  - diagram_asset
   - post_check_item
   - mix_check_item
   - capstone_item
@@ -27,15 +29,15 @@ outputs:
   - anki_sync
 steps:
   - name: due_check
-    description: Surface overdue active relational reviews before opening new atoms.
-  - name: floor_check_and_refresher
-    description: Verify prerequisite floors and deliver a 30-60s quick refresher when an already-learned prerequisite was forgotten.
+    description: Surface overdue active relational reviews before opening new atoms, strictly bounded to the card's rung and already-covered atoms (never pull in untaught later-atom math).
+  - name: floor_check_and_drill
+    description: Run prereq-floor on the specific atom. Skip floors where learner_state is demonstrated; for momentary slips give a 30-60s refresher; for genuinely rusty prerequisites or problem-first warmups, willingly pause and deliver a 10-18 problem graduated barebones interactive HTML drill-set (render_drill.py + html_preview/html_render in T3 Code), logging one self_report summary when fluent.
   - name: pre_question
-    description: Present a cold placement pre-question for the current atom (never blocks or shames).
+    description: Present a cold placement pre-question in plain physical/geometric language (zero unexplained jargon, zero unintroduced symbols, zero black-box formulas; gloss any required term/unit inline; include a 1-line cue that guessing or 'no idea' goes straight to the derivation).
   - name: advanced_worked_example
-    description: Present a high-information step-by-step worked example with derivations, numbers/symbols, assumptions, units, sanity checks, edge cases, traps, and a what-would-change-if case (no hidden graded question).
+    description: Present a high-information step-by-step worked example with a rendered Computer Modern LaTeX plot/diagram artifact (no ASCII geometry), Familiar-Math-First Rosetta Stone translation box (familiar math first, domain term second), derivations from first principles, numbers/symbols, assumptions, units, sanity checks, edge cases, traps, and a what-would-change-if case (no hidden graded question).
   - name: post_question_and_anki_extract
-    description: Issue a fresh math/symbolic transfer post-question requiring at least one novel operation/formula/concept not in any prior check, and extract new formulas/symbols/labels into separate Anki-eligible atomic items.
+    description: Issue a clean, right-sized math/symbolic transfer post-question requiring at least one novel operation/formula/concept not in any prior check (never an annoyingly over-packed boss fight). Once the atom is covered/passed (> 0.75), invoke the dedicated study-flashcards subagent to publish strictly 1-fact, self-contained, LaTeX-formatted Anki cards via publish_flashcards.py (which lints, persists, routes prereq:true cards to Study::Prerequisites::math and domain cards to Study::<domain>, and pushes to Anki in one shot).
   - name: cumulative_mix
     description: After each pair of passed atoms (> 0.75), issue a cumulative mixed check requiring both atoms and prior territory atoms.
   - name: territory_capstone
@@ -48,10 +50,29 @@ defaults:
   mix_every_n_atoms: 2
   cumulative_mixing: true
   anki_mandatory: true
+  anki_author_subagent: study-flashcards
+  anki_extract_after_coverage: true
+  anki_prereq_subdeck: Prerequisites
+  anki_lint_required: true
   anki_push_cadence: atom_or_batch
   require_novel_operation: true
   reject_lookalike_reskins: true
+  drill_sets_enabled: true
+  drill_set_size_range: [10, 18]
+  drill_sets_exempt_from_novelty: true
+  barebones_prereq_drills_welcome: true
   quick_refreshers_enabled: true
+  provisional_prereq_floors_enabled: true
+  max_provisional_floors_per_atom: 3
+  prereq_floors_non_blocking: true
+  pre_check_zero_unexplained_jargon: true
+  familiar_math_first_rosetta: true
+  diagram_artifacts_enabled: true
+  diagram_ephemeral_default: true
+  diagram_obsidian_opt_in: true
+  forbid_ascii_geometry: true
+  bound_reviews_to_covered_atoms: true
+  stay_at_requested_zoom: true
   review_mode: active_only
   allowed_review_prompts:
     - prediction_with_reasoning

@@ -202,6 +202,37 @@ def test_prereq_floor_diamond_gating_stub_cycles_and_filters(owner):
     assert err_json(run_cli("agent", "prereq-floor", "start", "--rung", "5"))["code"] == "ValueError"
 
 
+def test_prereq_floor_provisional_and_learner_state(owner):
+    _concept(owner, "atom-a", status="source_grounded")
+    _concept(owner, "math:trig", status="model_only", is_external=True)
+    _concept(owner, "math:triangles", status="validated", is_external=True)
+    _requires(owner, "atom-a", "math:trig", from_rung=1, to_rung=2, status="model_only")
+    _requires(owner, "atom-a", "math:triangles", from_rung=1, to_rung=1, status="validated")
+
+    r0 = {f["concept_id"]: f for f in ok_json(run_cli("agent", "prereq-floor", "atom-a", "--rung", "2"))["floors"]}
+    assert r0["math:trig"]["is_provisional"] is True
+    assert r0["math:trig"]["learner_state"] == "unverified"
+    assert r0["math:triangles"]["is_provisional"] is False
+    assert r0["math:triangles"]["learner_state"] == "unverified"
+
+    # Floor flag at rung 1 marks min_rung=2 floor as needs_refresher.
+    ok_json(run_cli("agent", "event-add", "floor_flag", "--concept", "math:trig", "--rung", "1"))
+    r1 = {f["concept_id"]: f for f in ok_json(run_cli("agent", "prereq-floor", "atom-a", "--rung", "2"))["floors"]}
+    assert r1["math:trig"]["learner_state"] == "needs_refresher"
+    assert r1["math:trig"]["latest_event_type"] == "floor_flag"
+
+    # A green self-report at rung 1 does NOT clear a min_rung=2 requirement,
+    # whereas a green self-report at rung 2 DOES clear it.
+    ok_json(run_cli("agent", "event-add", "self_report", "--concept", "math:trig", "--rung", "1", "--status-band", "green"))
+    r2 = {f["concept_id"]: f for f in ok_json(run_cli("agent", "prereq-floor", "atom-a", "--rung", "2"))["floors"]}
+    assert r2["math:trig"]["learner_state"] == "needs_refresher"
+
+    ok_json(run_cli("agent", "event-add", "self_report", "--concept", "math:trig", "--rung", "2", "--status-band", "green"))
+    r3 = {f["concept_id"]: f for f in ok_json(run_cli("agent", "prereq-floor", "atom-a", "--rung", "2"))["floors"]}
+    assert r3["math:trig"]["learner_state"] == "demonstrated"
+    assert r3["math:trig"]["latest_status_band"] == "green"
+
+
 def test_import_synthetic_map_and_idempotency(owner, tmp_path):
     map_file = tmp_path / "map.yaml"
     map_file.write_text(
